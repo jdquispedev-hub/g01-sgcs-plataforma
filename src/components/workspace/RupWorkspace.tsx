@@ -6,6 +6,7 @@ import {
   ListTree,
   CalendarDays,
   Network,
+  Inbox,
   Plus,
   Layers,
   Lock,
@@ -17,6 +18,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { useSgcsTheme } from '@/components/ThemeProvider';
+import BandejaAsignacionesUsuario from '@/components/BandejaAsignacionesUsuario';
 import EntregablesDataGrid, {
   WorkspaceActividad,
   WorkspaceEcsItem,
@@ -27,7 +29,7 @@ import ModalNuevaActividad from '@/components/workspace/ModalNuevaActividad';
 import ReporteTrazabilidadCasoUso from '@/components/ReporteTrazabilidadCasoUso';
 import { SlideOverItem } from '@/components/NotionSlideOver';
 
-export type RupWorkspaceTab = 'FASES' | 'CRONOGRAMA' | 'TRAZABILIDAD';
+export type RupWorkspaceTab = 'FASES' | 'BANDEJA' | 'CRONOGRAMA' | 'TRAZABILIDAD';
 
 export interface RupProyectoDetalle {
   id: string;
@@ -78,6 +80,12 @@ const RUP_TABS: {
     icon: ListTree,
   },
   {
+    id: 'BANDEJA',
+    label: 'Mi Bandeja',
+    hint: 'Aceptar o rechazar actividades asignadas',
+    icon: Inbox,
+  },
+  {
     id: 'CRONOGRAMA',
     label: 'Cronograma y Asignaciones',
     hint: 'Línea de tiempo por fase y responsables',
@@ -105,11 +113,19 @@ export default function RupWorkspace({
   const isLight = theme === 'light';
   const isAdmin = user.rol === 'ADMINISTRADOR' || user.rol === 'SUPERADMIN';
 
-  const [activeTab, setActiveTab] = useState<RupWorkspaceTab>('FASES');
+  const [activeTab, setActiveTab] = useState<RupWorkspaceTab>(
+    user.rol === 'SOLICITANTE' ? 'BANDEJA' : 'FASES'
+  );
   const [modalNuevaOpen, setModalNuevaOpen] = useState(false);
 
   const currentTab = RUP_TABS.find((t) => t.id === activeTab) || RUP_TABS[0];
   const metodologia = proyectoDetalle?.metodologia || 'RUP';
+
+  const misPendientesCount = (proyectoDetalle?.actividades_cronograma || []).filter(
+    (act) =>
+      act.estado_asignacion === 'PENDIENTE_ACEPTACION' &&
+      act.responsable?.id === user.userId
+  ).length;
 
   return (
     <div className="space-y-3">
@@ -160,48 +176,42 @@ export default function RupWorkspace({
             </span>
           </div>
 
-          {/* Métricas esenciales + acciones */}
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span
-                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border ${
-                  isLight ? 'bg-slate-50 border-slate-200 text-slate-700' : 'bg-white/5 border-white/10 text-slate-300'
-                }`}
-                title="Elementos de Configuración de Software"
-              >
-                <Layers className="w-3 h-3 text-teal-500" />
-                <strong>{stats.totalEcs}</strong> ECS
+          {/* Métricas minimalistas en línea + acciones */}
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+            <div
+              className={`hidden md:flex items-center gap-2 text-[11px] px-2.5 py-1 rounded-lg border ${
+                isLight
+                  ? 'bg-slate-50/70 border-slate-200 text-slate-600'
+                  : 'bg-white/[0.03] border-white/10 text-slate-400'
+              }`}
+            >
+              <span title="Elementos de Configuración de Software">
+                <strong className={isLight ? 'text-slate-900' : 'text-white'}>{stats.totalEcs}</strong> ECS
               </span>
-              <span
-                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border ${
-                  isLight ? 'bg-slate-50 border-slate-200 text-slate-700' : 'bg-white/5 border-white/10 text-slate-300'
-                }`}
-                title="Líneas Base Vigentes"
-              >
-                <Lock className="w-3 h-3 text-purple-500" />
-                <strong>{stats.lineasVigentes}</strong> Líneas Base
+              <span className="opacity-40">·</span>
+              <span title="Líneas Base Vigentes">
+                <strong className={isLight ? 'text-slate-900' : 'text-white'}>{stats.lineasVigentes}</strong> LB
               </span>
-              <span
-                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border ${
-                  isLight ? 'bg-slate-50 border-slate-200 text-slate-700' : 'bg-white/5 border-white/10 text-slate-300'
-                }`}
-                title="Solicitudes de Cambio pendientes"
-              >
-                <GitPullRequest className="w-3 h-3 text-amber-500" />
-                <strong>{stats.rfcPendientes}</strong> RFC
+              <span className="opacity-40">·</span>
+              <span title="Solicitudes de Cambio pendientes">
+                <strong className={isLight ? 'text-slate-900' : 'text-white'}>{stats.rfcPendientes}</strong> RFC
               </span>
               {stats.bloqueosActivos > 0 && (
-                <Link
-                  href="/bitacora"
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-md border bg-rose-500/10 border-rose-500/30 text-rose-500 font-semibold"
-                >
-                  <AlertTriangle className="w-3 h-3" />
-                  {stats.bloqueosActivos}
-                </Link>
+                <>
+                  <span className="opacity-40">·</span>
+                  <Link
+                    href="/bitacora"
+                    className="inline-flex items-center gap-1 text-rose-500 font-semibold hover:underline"
+                    title="Bloqueos activos en bitácora"
+                  >
+                    <AlertTriangle className="w-3 h-3" />
+                    {stats.bloqueosActivos}
+                  </Link>
+                </>
               )}
             </div>
 
-            {proyectoDetalle && (
+            {isAdmin && proyectoDetalle && (
               <button
                 type="button"
                 onClick={() => setModalNuevaOpen(true)}
@@ -212,20 +222,20 @@ export default function RupWorkspace({
                 }`}
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Nueva Tarea / Entregable</span>
+                <span>Nueva Actividad</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={onOpenAgendarReunion}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition inline-flex items-center gap-1.5 ${
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition inline-flex items-center gap-1.5 ${
                 isLight
-                  ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                  : 'bg-white/5 border-white/10 text-slate-200 hover:bg-white/10'
+                  ? 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                  : 'bg-transparent border-white/10 text-slate-300 hover:bg-white/5'
               }`}
             >
-              <Handshake className="w-3.5 h-3.5 text-amber-500" />
+              <Handshake className="w-3.5 h-3.5 text-slate-400" />
               <span>Minuta</span>
             </button>
 
@@ -233,14 +243,14 @@ export default function RupWorkspace({
               <button
                 type="button"
                 onClick={onOpenCrearProyecto}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition inline-flex items-center gap-1.5 ${
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition inline-flex items-center gap-1.5 ${
                   isLight
-                    ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                    : 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                    ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                    : 'bg-white/5 border-white/10 text-slate-200 hover:bg-white/10'
                 }`}
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Nuevo Proyecto</span>
+                <span>Proyecto</span>
               </button>
             )}
           </div>
@@ -273,6 +283,11 @@ export default function RupWorkspace({
                 >
                   <Icon className="w-3.5 h-3.5" />
                   <span>{tab.label}</span>
+                  {tab.id === 'BANDEJA' && misPendientesCount > 0 && (
+                    <span className="ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-amber-500 text-slate-950">
+                      {misPendientesCount}
+                    </span>
+                  )}
                   {isActive && (
                     <span
                       className={`absolute bottom-0 left-2 right-2 h-0.5 rounded-full ${
@@ -290,6 +305,28 @@ export default function RupWorkspace({
           </span>
         </div>
       </div>
+
+      {/* Alerta directa si el usuario tiene tareas delegadas por aceptar */}
+      {misPendientesCount > 0 && activeTab !== 'BANDEJA' && (
+        <div
+          className={`px-3.5 py-2 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs ${
+            isLight
+              ? 'bg-amber-50 border-amber-200 text-amber-900'
+              : 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+          }`}
+        >
+          <span>
+            Tienes <strong>{misPendientesCount}</strong> tarea(s) delegada(s) esperando tu aceptación para comenzar.
+          </span>
+          <button
+            type="button"
+            onClick={() => setActiveTab('BANDEJA')}
+            className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] transition"
+          >
+            Revisar en Mi Bandeja
+          </button>
+        </div>
+      )}
 
       {/* Contenido de la pestaña activa */}
       {loadingDetalle ? (
@@ -335,6 +372,8 @@ export default function RupWorkspace({
               />
             </div>
           )}
+
+          {activeTab === 'BANDEJA' && <BandejaAsignacionesUsuario onChanged={onRefreshProyecto} />}
 
           {activeTab === 'CRONOGRAMA' && (
             <CronogramaTimelineView

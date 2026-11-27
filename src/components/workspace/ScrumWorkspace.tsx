@@ -23,7 +23,7 @@ import ReporteTrazabilidadCasoUso from '@/components/ReporteTrazabilidadCasoUso'
 import { SlideOverItem } from '@/components/NotionSlideOver';
 
 export type ScrumWorkspaceTab = 'TABLERO' | 'BANDEJA' | 'TRAZABILIDAD';
-export type SprintFilter = 'TODOS' | 'SPRINT_0' | 'SPRINT_1' | 'SPRINT_2';
+export type SprintFilter = string;
 
 export interface ScrumProyectoDetalle {
   id: string;
@@ -61,19 +61,12 @@ export interface ScrumWorkspaceProps {
   onRefreshProyecto: () => void;
 }
 
-const SPRINT_FILTERS: { id: SprintFilter; label: string; token: string }[] = [
-  { id: 'TODOS', label: 'Todos', token: '' },
-  { id: 'SPRINT_0', label: 'Sprint 0', token: 'SPRINT 0' },
-  { id: 'SPRINT_1', label: 'Sprint 1', token: 'SPRINT 1' },
-  { id: 'SPRINT_2', label: 'Sprint 2', token: 'SPRINT 2' },
-];
-
-function matchesSprint(value: string | null | undefined, filter: SprintFilter): boolean {
-  if (filter === 'TODOS') return true;
-  if (!value) return false;
-  const normalized = value.toUpperCase().replace(/[_-]+/g, ' ');
-  const target = SPRINT_FILTERS.find((s) => s.id === filter)?.token || '';
-  return target ? normalized.includes(target) : true;
+function getShortSprintLabel(nombre: string, idx: number): string {
+  const match = nombre.match(/sprint\s*\d+/i);
+  if (match) return match[0].replace(/\s+/g, ' ');
+  const colonIdx = nombre.indexOf(':');
+  if (colonIdx > 0 && colonIdx <= 14) return nombre.slice(0, colonIdx).trim();
+  return nombre.length > 14 ? `Sprint ${idx}` : nombre;
 }
 
 export default function ScrumWorkspace({
@@ -97,11 +90,27 @@ export default function ScrumWorkspace({
 
   const metodologia = proyectoDetalle?.metodologia || 'SCRUM';
 
+  const sprintFilters = useMemo(() => {
+    const etapas = proyectoDetalle?.etapas || [];
+    const base = [{ id: 'TODOS', label: 'Todos' }];
+    etapas.forEach((etapa, idx) => {
+      base.push({
+        id: etapa.id,
+        label: getShortSprintLabel(etapa.nombre, idx),
+      });
+    });
+    return base;
+  }, [proyectoDetalle?.etapas]);
+
+  const effectiveSprintFilter = sprintFilters.some((s) => s.id === sprintFilter)
+    ? sprintFilter
+    : 'TODOS';
+
   const { filteredEtapas, filteredElementosConfig, defaultEtapaId } = useMemo(() => {
     const etapas = proyectoDetalle?.etapas || [];
     const ecsList = proyectoDetalle?.elementos_config || [];
 
-    if (sprintFilter === 'TODOS') {
+    if (effectiveSprintFilter === 'TODOS') {
       return {
         filteredEtapas: etapas,
         filteredElementosConfig: ecsList,
@@ -109,9 +118,7 @@ export default function ScrumWorkspace({
       };
     }
 
-    const matchingEtapas = etapas.filter(
-      (etapa) => matchesSprint(etapa.nombre, sprintFilter) || matchesSprint(etapa.fase, sprintFilter)
-    );
+    const matchingEtapas = etapas.filter((etapa) => etapa.id === effectiveSprintFilter);
 
     const matchingEcsIds = new Set<string>();
     matchingEtapas.forEach((etapa) => {
@@ -122,7 +129,7 @@ export default function ScrumWorkspace({
 
     const otherSprintEcsIds = new Set<string>();
     etapas.forEach((etapa) => {
-      if (matchingEtapas.some((m) => m.id === etapa.id)) return;
+      if (etapa.id === effectiveSprintFilter) return;
       (etapa.actividades || []).forEach((act) => {
         if (act.ecs?.id) otherSprintEcsIds.add(act.ecs.id);
       });
@@ -131,7 +138,9 @@ export default function ScrumWorkspace({
     const matchingEcs = ecsList.filter((ecs) => {
       if (matchingEcsIds.has(ecs.id)) return true;
       if (otherSprintEcsIds.has(ecs.id)) return false;
-      return matchesSprint(ecs.etapa_sugerida, sprintFilter);
+      const selectedEtapa = matchingEtapas[0];
+      if (!selectedEtapa || !ecs.etapa_sugerida) return false;
+      return selectedEtapa.nombre.toUpperCase().includes(ecs.etapa_sugerida.toUpperCase());
     });
 
     return {
@@ -139,7 +148,7 @@ export default function ScrumWorkspace({
       filteredElementosConfig: matchingEcs,
       defaultEtapaId: matchingEtapas[0]?.id || etapas[0]?.id,
     };
-  }, [proyectoDetalle, sprintFilter]);
+  }, [proyectoDetalle, effectiveSprintFilter]);
 
   const tabs: {
     id: ScrumWorkspaceTab;
@@ -189,8 +198,8 @@ export default function ScrumWorkspace({
               role="group"
               aria-label="Filtro rápido de Sprint"
             >
-              {SPRINT_FILTERS.map((sprint) => {
-                const active = sprintFilter === sprint.id;
+              {sprintFilters.map((sprint) => {
+                const active = effectiveSprintFilter === sprint.id;
                 return (
                   <button
                     key={sprint.id}
@@ -218,30 +227,32 @@ export default function ScrumWorkspace({
 
           {/* Acciones rápidas */}
           <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              disabled={!proyectoDetalle?.id}
-              onClick={() => setModalNuevaTareaOpen(true)}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 disabled:opacity-40 ${
-                isLight
-                  ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
-                  : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
-              }`}
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Nueva Tarea</span>
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                disabled={!proyectoDetalle?.id}
+                onClick={() => setModalNuevaTareaOpen(true)}
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 disabled:opacity-40 ${
+                  isLight
+                    ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                    : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                }`}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Nueva Tarea</span>
+              </button>
+            )}
 
             <button
               type="button"
               onClick={onOpenAgendarReunion}
-              className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition flex items-center gap-1.5 ${
+              className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition flex items-center gap-1.5 ${
                 isLight
-                  ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                  : 'bg-white/5 border-white/10 text-slate-200 hover:bg-white/10'
+                  ? 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                  : 'bg-transparent border-white/10 text-slate-300 hover:bg-white/5'
               }`}
             >
-              <Handshake className="w-3.5 h-3.5 text-amber-500" />
+              <Handshake className="w-3.5 h-3.5 text-slate-400" />
               <span>Minuta</span>
             </button>
 
@@ -249,14 +260,14 @@ export default function ScrumWorkspace({
               <button
                 type="button"
                 onClick={onOpenCrearProyecto}
-                className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 ${
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition flex items-center gap-1 ${
                   isLight
-                    ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                    : 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                    ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
+                    : 'bg-white/5 border-white/10 text-slate-200 hover:bg-white/10'
                 }`}
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>Nuevo Proyecto</span>
+                <span>Proyecto</span>
               </button>
             )}
           </div>
