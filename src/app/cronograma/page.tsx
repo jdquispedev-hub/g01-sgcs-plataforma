@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import useSWR from 'swr';
+import { fetcher } from '@/lib/fetcher';
 import Link from 'next/link';
 import {
   Calendar,
@@ -62,6 +64,9 @@ interface ProyectoData {
 }
 
 export default function CronogramaPage() {
+  const { data: dataMe } = useSWR('/api/auth/me', fetcher, { revalidateOnFocus: false });
+  const currentUser = dataMe?.success && dataMe.data?.user ? dataMe.data.user : null;
+  const isAdmin = currentUser?.rol === 'ADMINISTRADOR' || currentUser?.rol === 'SUPERADMIN';
   const { selectedProyectoId: globalProyectoId } = useActiveProject();
   const [proyectos, setProyectos] = useState<{ id: string; codigo: string; nombre: string }[]>([]);
   const [selectedProyectoId, setSelectedProyectoId] = useState<string>('');
@@ -549,13 +554,15 @@ export default function CronogramaPage() {
                     <p className="text-xs text-slate-400 max-w-md mx-auto">
                       Crea un nuevo proyecto con metodología para que se generen automáticamente sus etapas y entregables RUP o SCRUM.
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => setModalCrearOpen(true)}
-                      className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition shadow-sm"
-                    >
-                      + Crear Proyecto con Metodología
-                    </button>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => setModalCrearOpen(true)}
+                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition shadow-sm"
+                      >
+                        + Crear Proyecto con Metodología
+                      </button>
+                    )}
                   </div>
                 ) : (
                   <div className="space-y-6">
@@ -891,12 +898,14 @@ export default function CronogramaPage() {
                     </div>
                   </div>
 
-                  <Link
-                    href="/ecs"
-                    className="w-full mt-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 font-bold text-xs text-center border border-white/10 block transition"
-                  >
-                    + Nuevo Entregable
-                  </Link>
+                  {isAdmin && (
+                    <Link
+                      href="/ecs"
+                      className="w-full mt-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 font-bold text-xs text-center border border-white/10 block transition"
+                    >
+                      + Nuevo Entregable
+                    </Link>
+                  )}
                 </div>
 
                 {/* Columna 3: Hito Congelado (Línea Base Oficial) */}

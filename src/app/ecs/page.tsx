@@ -55,6 +55,7 @@ interface EcsItem {
   proyecto: { id: string; codigo: string; nombre: string };
   responsable: { id: string; nombre_completo: string; email: string };
   versiones: { id: string; numero_version: string; estado: string; created_at: string }[];
+  actividades_cronograma?: { id: string; estado_asignacion: string }[];
 }
 
 interface AuxData {
@@ -70,7 +71,7 @@ export default function EcsPage() {
   const [filtroAsignacion, setFiltroAsignacion] = useState<'TODOS' | 'MIS_ASIGNACIONES'>('TODOS');
   const [search, setSearch] = useState('');
   const [tipoFiltro, setTipoFiltro] = useState('');
-  const [rubro, setRubro] = useState('CONSTRUCCION');
+  const [rubro, setRubro] = useState('SOFTWARE');
   const [tabEstado, setTabEstado] = useState<'TODOS' | 'PENDIENTE' | 'APROBADA'>('TODOS');
   const [vista, setVista] = useState<'CARDS' | 'LISTA'>('CARDS');
   const [mostrarOpcionesAvanzadas, setMostrarOpcionesAvanzadas] = useState(false);
@@ -260,6 +261,7 @@ export default function EcsPage() {
   };
 
   const terminologia = getTerminologia(rubro);
+  const isAdmin = currentUser?.rol === 'ADMINISTRADOR' || currentUser?.rol === 'SUPERADMIN';
 
   return (
     <AppShell user={currentUser}>
@@ -299,13 +301,15 @@ export default function EcsPage() {
               <Lock className="w-3.5 h-3.5 text-purple-400" />
               <span>Hitos Oficiales</span>
             </Link>
-            <button
-              onClick={() => setModalOpen(true)}
-              className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-upt-gold to-amber-400 hover:brightness-110 text-slate-950 font-bold text-xs shadow-xs transition flex items-center gap-1.5 active:scale-95"
-            >
-              <Plus className="w-4 h-4 text-slate-950" />
-              <span>Nuevo Entregable</span>
-            </button>
+            {isAdmin && (
+              <button
+                onClick={() => setModalOpen(true)}
+                className="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-upt-gold to-amber-400 hover:brightness-110 text-slate-950 font-bold text-xs shadow-xs transition flex items-center gap-1.5 active:scale-95"
+              >
+                <Plus className="w-4 h-4 text-slate-950" />
+                <span>Nuevo Entregable</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -614,6 +618,7 @@ export default function EcsPage() {
                 const isMyEcs = item.responsable?.id === currentUser?.userId;
                 const isAprobada = ultimaVersion?.estado === 'APROBADA';
                 const isPendiente = ultimaVersion?.estado === 'PENDIENTE';
+                const estadoAsig = item.actividades_cronograma?.[0]?.estado_asignacion;
 
                 return (
                   <div
@@ -637,6 +642,11 @@ export default function EcsPage() {
                       <span className="font-mono text-xs font-bold text-sky-300 bg-white/5 px-2 py-0.5 rounded border border-white/10 shrink-0">
                         {item.codigo}
                       </span>
+                      {estadoAsig === 'PENDIENTE_ACEPTACION' && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 shrink-0">
+                          Por aceptar
+                        </span>
+                      )}
 
                       {/* Título */}
                       <div className="min-w-0">
@@ -763,6 +773,11 @@ export default function EcsPage() {
                               <Layers className="w-3.5 h-3.5 text-sky-400" />
                               {item.codigo}
                             </span>
+                            {item.actividades_cronograma?.[0]?.estado_asignacion === 'PENDIENTE_ACEPTACION' && (
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                Por aceptar
+                              </span>
+                            )}
                             <span className="text-[10px] font-semibold text-slate-300 bg-white/5 px-2 py-0.5 rounded-md border border-white/10">
                               {item.proyecto.codigo}
                             </span>
@@ -912,167 +927,73 @@ export default function EcsPage() {
             )}
 
             <form onSubmit={handleCreateEcs} className="space-y-4">
-              {/* Plantillas Rápidas Estilo Notion (Adaptadas al Rubro) */}
+              {/* Plantillas Rápidas de Software (SGCS) */}
               <div className="bg-[#14161E] p-3 rounded-2xl border border-white/10 space-y-2">
                 <span className="text-[11px] font-bold text-slate-300 flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Plantillas Rápidas ({rubro === 'CONSTRUCCION' ? 'Obra Civil' : rubro === 'VETERINARIA' ? 'Clínica Veterinaria' : 'Software'}):</span>
+                  <span>Plantillas Rápidas de Entregables (RUP / SCRUM):</span>
                 </span>
                 <div className="flex flex-wrap gap-1.5">
-                  {rubro === 'CONSTRUCCION' ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNombre('Plano Estructural de Cimentación y Armaduras');
-                          setTipo('DISENO');
-                          setDescripcion('Plano técnico acotado con especificación de acero corrugado, zapatas y memoria de cálculo estructural.');
-                          generarCodigoSugerido();
-                        }}
-                        className="text-[11px] font-medium bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 transition"
-                      >
-                        📐 Plano Estructural
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNombre('Memoria de Cálculo y Sismorresistencia');
-                          setTipo('DOCUMENTO');
-                          setDescripcion('Informe técnico de cargas, análisis sísmico conforme a norma E.030 y especificaciones de concreto.');
-                          generarCodigoSugerido();
-                        }}
-                        className="text-[11px] font-medium bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 transition"
-                      >
-                        📄 Memoria de Cálculo
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNombre('Planilla de Metrados y Presupuesto de Obra');
-                          setTipo('BASE_DATOS');
-                          setDescripcion('Desglose de partidas, volúmenes de concreto, acero, acabados y cronograma valorizado de obra.');
-                          generarCodigoSugerido();
-                        }}
-                        className="text-[11px] font-medium bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 transition"
-                      >
-                        🏗️ Metrados y Partidas
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNombre('Protocolo de Calidad y Ensayo de Probetas');
-                          setTipo('CASO_PRUEBA');
-                          setDescripcion('Registro de ensayos de resistencia a la compresión de concreto f\'c=210 kg/cm2 y verificación en obra.');
-                          generarCodigoSugerido();
-                        }}
-                        className="text-[11px] font-medium bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 transition"
-                      >
-                        🧪 Control de Calidad
-                      </button>
-                    </>
-                  ) : rubro === 'VETERINARIA' ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNombre('Historia Clínica y Anamnesis Inicial');
-                          setTipo('DOCUMENTO');
-                          setDescripcion('Evaluación clínica completa del paciente, signos vitales, peso, temperatura y antecedentes.');
-                          generarCodigoSugerido();
-                        }}
-                        className="text-[11px] font-medium bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 transition"
-                      >
-                        🩺 Historia Clínica
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNombre('Resultados de Hemograma y Perfil Bioquímico');
-                          setTipo('CASO_PRUEBA');
-                          setDescripcion('Exámenes de laboratorio pre-quirúrgicos con valores hematológicos y evaluación hepática/renal.');
-                          generarCodigoSugerido();
-                        }}
-                        className="text-[11px] font-medium bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 transition"
-                      >
-                        🧪 Análisis Lab.
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNombre('Protocolo Anestésico y Consentimiento Quirúrgico');
-                          setTipo('DISENO');
-                          setDescripcion('Plan de dosificación anestésica, monitoreo intraoperatorio y consentimiento firmado por el tutor.');
-                          generarCodigoSugerido();
-                        }}
-                        className="text-[11px] font-medium bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 transition"
-                      >
-                        💉 Plan Quirúrgico
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNombre('Registro de Dosis y Evolución Postoperatoria');
-                          setTipo('BASE_DATOS');
-                          setDescripcion('Tabla de medicación, antibióticos, analgésicos y evolución de signos vitales en recuperación.');
-                          generarCodigoSugerido();
-                        }}
-                        className="text-[11px] font-medium bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 transition"
-                      >
-                        📋 Tratamiento
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNombre('Especificación de Requerimientos del Sistema (SRS)');
-                          setTipo('DOCUMENTO');
-                          setDescripcion('Documento formal de requerimientos funcionales, no funcionales e interfaces de usuario conforme a IEEE 830.');
-                          generarCodigoSugerido();
-                        }}
-                        className="text-[11px] font-medium bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 transition"
-                      >
-                        📄 Req. IEEE
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNombre('Módulo de Autenticación y Autorización RBAC');
-                          setTipo('CODIGO_FUENTE');
-                          setDescripcion('Componentes, middleware y endpoints con tokens JWT en cookies HttpOnly para control de roles.');
-                          generarCodigoSugerido();
-                        }}
-                        className="text-[11px] font-medium bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 transition"
-                      >
-                        💻 Módulo Código
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNombre('Diseño de Arquitectura y Prototipo UI/UX');
-                          setTipo('DISENO');
-                          setDescripcion('Diagramas de arquitectura en capas y prototipo interactivo de interfaces responsivas.');
-                          generarCodigoSugerido();
-                        }}
-                        className="text-[11px] font-medium bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 transition"
-                      >
-                        🎨 Diseño UI/UX
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNombre('Esquema Relacional y Migración Inicial DDL');
-                          setTipo('BASE_DATOS');
-                          setDescripcion('Modelo relacional normalizado con integridad referencial, índices y auditoría inmutable.');
-                          generarCodigoSugerido();
-                        }}
-                        className="text-[11px] font-medium bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 transition"
-                      >
-                        🗄️ Base de Datos
-                      </button>
-                    </>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNombre('Especificación de Requerimientos del Sistema (SRS)');
+                      setTipo('DOCUMENTO');
+                      setDescripcion('Documento formal de requerimientos funcionales, no funcionales y casos de uso conforme a IEEE 830.');
+                      generarCodigoSugerido();
+                    }}
+                    className="text-[11px] font-medium bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 transition"
+                  >
+                    📄 Requerimientos (SRS)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNombre('Documento de Arquitectura de Software (SAD)');
+                      setTipo('DISENO');
+                      setDescripcion('Diagramas de arquitectura en capas, modelo 4+1 y prototipos de interfaz UI/UX.');
+                      generarCodigoSugerido();
+                    }}
+                    className="text-[11px] font-medium bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 transition"
+                  >
+                    🎨 Arquitectura (SAD)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNombre('Módulo de Autenticación y Autorización RBAC');
+                      setTipo('CODIGO_FUENTE');
+                      setDescripcion('Componentes, middleware y endpoints con tokens JWT y control de acceso por roles.');
+                      generarCodigoSugerido();
+                    }}
+                    className="text-[11px] font-medium bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 transition"
+                  >
+                    💻 Módulo Código
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNombre('Esquema Relacional y Migración Inicial DDL');
+                      setTipo('BASE_DATOS');
+                      setDescripcion('Modelo relacional normalizado con integridad referencial, índices y auditoría.');
+                      generarCodigoSugerido();
+                    }}
+                    className="text-[11px] font-medium bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 transition"
+                  >
+                    🗄️ Base de Datos
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNombre('Matriz de Casos de Prueba Funcionales (QA)');
+                      setTipo('CASO_PRUEBA');
+                      setDescripcion('Casos de prueba unitarios e integración para validar criterios de aceptación.');
+                      generarCodigoSugerido();
+                    }}
+                    className="text-[11px] font-medium bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 transition"
+                  >
+                    🧪 Casos de Prueba
+                  </button>
                 </div>
               </div>
 
@@ -1087,7 +1008,7 @@ export default function EcsPage() {
                     required
                     value={nombre}
                     onChange={(e) => setNombre(e.target.value)}
-                    placeholder="Ej. Plano Estructural de Cimientos, Módulo de Pagos, etc."
+                    placeholder="Ej. Especificación SRS-CU01, Módulo de Pagos, etc."
                     className="w-full px-3.5 py-2.5 bg-[#14161E] border border-white/10 rounded-xl text-xs sm:text-sm font-semibold text-white placeholder:text-slate-500 focus:border-upt-gold focus:ring-1 focus:ring-upt-gold/30 transition outline-hidden"
                   />
                 </div>
