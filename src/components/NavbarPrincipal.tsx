@@ -51,10 +51,7 @@ interface NavbarPrincipalProps {
   hideNavTabs?: boolean;
 }
 
-function getCoreNavItems(rubro?: string) {
-  const isConstruccion = rubro === 'CONSTRUCCION';
-  const isVeterinaria = rubro === 'VETERINARIA';
-
+function getCoreNavItems(_rubro?: string) {
   return [
     {
       href: '/dashboard',
@@ -64,64 +61,61 @@ function getCoreNavItems(rubro?: string) {
     },
     {
       href: '/reuniones',
-      label: 'Minutas',
-      fullLabel: isConstruccion ? 'Minutas de Obra' : isVeterinaria ? 'Juntas Médicas' : 'Reuniones y Minutas',
+      label: 'Comités',
+      fullLabel: 'Comités y Minutas',
       icon: CalendarDays,
       color: 'text-amber-600',
     },
     {
       href: '/ecs',
-      label: isConstruccion ? 'Planos (ECS)' : isVeterinaria ? 'Fichas (ECS)' : 'Entregables (ECS)',
-      fullLabel: isConstruccion ? 'Planos Estructurales (ECS)' : isVeterinaria ? 'Fichas Clínicas (ECS)' : 'Entregables (ECS)',
+      label: 'Entregables (ECS)',
+      fullLabel: 'Entregables (ECS)',
       icon: Layers,
       color: 'text-teal-600',
     },
     {
       href: '/aprobaciones',
-      label: 'Dictamen',
-      fullLabel: isConstruccion ? 'Dictamen de Residencia' : isVeterinaria ? 'Dictamen Veterinario' : 'Aprobaciones',
+      label: 'Aprobaciones',
+      fullLabel: 'Aprobaciones y Dictamen',
       icon: ShieldCheck,
       color: 'text-emerald-600',
     },
     {
       href: '/lineas-base',
       label: 'Líneas Base',
-      fullLabel: 'Líneas Base / Hitos Contractuales',
+      fullLabel: 'Líneas Base Oficiales',
       icon: Lock,
       color: 'text-purple-600',
     },
     {
       href: '/cambios',
-      label: isConstruccion ? 'Adicionales' : 'Cambios (RFC)',
-      fullLabel: isConstruccion ? 'Órdenes de Cambio (RFC)' : 'Solicitudes de Cambio (RFC)',
+      label: 'Cambios (RFC)',
+      fullLabel: 'Solicitudes de Cambio (RFC)',
       icon: AlertTriangle,
       color: 'text-orange-600',
     },
     {
       href: '/bitacora',
       label: 'Bitácora',
-      fullLabel: isConstruccion ? 'Parte Diario de Faena' : isVeterinaria ? 'Cuaderno Clínico' : 'Bitácora de Campo',
+      fullLabel: 'Bitácora Técnica',
       icon: Activity,
       color: 'text-rose-600',
     },
   ];
 }
 
-function getSecondaryNavItems(rubro?: string) {
-  const isConstruccion = rubro === 'CONSTRUCCION';
-  const isVeterinaria = rubro === 'VETERINARIA';
-
+function getSecondaryNavItems(_rubro?: string) {
   return [
     {
       href: '/cronograma',
-      label: 'Línea de Tiempo',
-      fullLabel: 'Línea de Tiempo y Canvas',
+      label: 'Cronograma',
+      fullLabel: 'Cronograma y Fases',
       icon: Sparkles,
       color: 'text-sky-600',
     },
     {
       href: '/trazabilidad',
-      label: 'Matriz RTV',
+      label: 'Trazabilidad',
       fullLabel: 'Matriz de Trazabilidad',
       icon: Network,
       color: 'text-blue-600',
@@ -138,18 +132,17 @@ export default function NavbarPrincipal({ user: userProp, onLogout, hideNavTabs 
   const { theme, toggleTheme } = useSgcsTheme();
   const [dropdownHerramientas, setDropdownHerramientas] = useState(false);
 
-  // Cache instantáneo de sesión desde localStorage para 0ms al montar
-  const [cachedUser, setCachedUser] = useState<NavbarUser | null>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const saved = localStorage.getItem('sgcs_session_user');
-        return saved ? JSON.parse(saved) : null;
-      } catch {
-        return null;
-      }
+  // Cache de sesión desde localStorage hidratado tras montar para evitar hydration mismatch SSR/Cliente
+  const [cachedUser, setCachedUser] = useState<NavbarUser | null>(null);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('sgcs_session_user');
+      if (saved) setCachedUser(JSON.parse(saved));
+    } catch {
+      // Ignorar errores de almacenamiento local
     }
-    return null;
-  });
+  }, []);
 
   // SWR: Lectura de sesión en caché en memoria (Stale-While-Revalidate)
   const { data: sessionData } = useSWR('/api/auth/me', fetcher, {
