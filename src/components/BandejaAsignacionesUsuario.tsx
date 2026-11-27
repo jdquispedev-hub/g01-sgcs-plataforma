@@ -45,7 +45,11 @@ interface Actividad {
   } | null;
 }
 
-export default function BandejaAsignacionesUsuario() {
+export default function BandejaAsignacionesUsuario({
+  onChanged,
+}: {
+  onChanged?: () => void;
+} = {}) {
   const [actividades, setActividades] = useState<Actividad[]>([]);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<'PENDIENTES' | 'ASUMIDAS' | 'TODAS'>('PENDIENTES');
@@ -114,6 +118,7 @@ export default function BandejaAsignacionesUsuario() {
       setRechazarModalId(null);
       setMotivoRechazo('');
       await cargarMisAsignaciones();
+      onChanged?.();
     } catch {
       setMensajeToast({ tipo: 'error', texto: 'Error de conexión con el servidor.' });
     } finally {

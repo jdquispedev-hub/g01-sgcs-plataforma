@@ -35,6 +35,8 @@ export interface SlideOverItem {
   responsable?: { id: string; nombre_completo: string; email: string };
   versiones?: { id: string; numero_version: string; estado: string; created_at: string }[];
   atributos_personalizados?: any;
+  actividadId?: string;
+  estadoAsignacion?: 'PENDIENTE_ACEPTACION' | 'ACEPTADA' | 'RECHAZADA' | 'EN_PROGRESO' | 'COMPLETADA';
 }
 
 interface NotionSlideOverProps {
@@ -60,7 +62,45 @@ export default function NotionSlideOver({
   const isLight = theme === 'light';
   const [copied, setCopied] = useState(false);
   const [procesandoDecision, setProcesandoDecision] = useState<'APROBAR' | 'RECHAZAR' | null>(null);
+  const [procesandoAsignacion, setProcesandoAsignacion] = useState<'ACEPTAR' | 'RECHAZAR' | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+
+  const isPendienteAceptacion =
+    Boolean(item?.actividadId) && item?.estadoAsignacion === 'PENDIENTE_ACEPTACION';
+
+  const handleResponderAsignacion = async (accion: 'ACEPTAR' | 'RECHAZAR') => {
+    if (!item?.actividadId) return;
+    let motivo: string | undefined;
+    if (accion === 'RECHAZAR') {
+      const input = window.prompt('Ingresa el motivo del rechazo (mínimo 5 caracteres):');
+      if (!input || input.trim().length < 5) {
+        setFeedback('Debes ingresar un motivo válido (mínimo 5 caracteres) para rechazar.');
+        return;
+      }
+      motivo = input.trim();
+    }
+
+    setProcesandoAsignacion(accion);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/cronograma/actividades/${item.actividadId}/responder`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accion, motivo }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setFeedback(data.message || 'No se pudo procesar tu respuesta.');
+        return;
+      }
+      onSuccessAction?.();
+      onClose();
+    } catch {
+      setFeedback('Error de conexión con el servidor.');
+    } finally {
+      setProcesandoAsignacion(null);
+    }
+  };
 
   useEffect(() => {
     setFeedback(null);
@@ -346,38 +386,28 @@ export default function NotionSlideOver({
             isLight ? 'border-slate-200 bg-slate-50' : 'border-white/10 bg-[#161820]'
           }`}
         >
-          <Link
-            href={`/cambios/nueva?ecsId=${item.id}`}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition inline-flex items-center gap-1.5 ${
-              isLight
-                ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
-                : 'bg-white/5 border-white/10 text-slate-200 hover:bg-white/10'
-            }`}
-          >
-            <GitPullRequest className="w-3.5 h-3.5 text-rose-500" />
-            <span>Solicitar Cambio (RFC)</span>
-          </Link>
-
-          <div className="flex items-center gap-2">
-            {onCrearVersion && (
-              <button
-                type="button"
-                onClick={() => onCrearVersion(item)}
-                className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 font-medium text-xs transition border border-white/10"
+          {isPendienteAceptacion ? (
+            <div className="w-full space-y-2.5">
+              <div
+                className={`p-2.5 rounded-lg border text-xs flex items-center gap-2 ${
+                  isLight
+                    ? 'bg-amber-50 border-amber-200 text-amber-800'
+                    : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                }`}
               >
-                Nueva Versión
-              </button>
-            )}
-
-            {canApprove && isPendienteDictamen && (
-              <>
+                <Clock className="w-4 h-4 shrink-0 text-amber-500" />
+                <span>
+                  <strong>Asignación pendiente:</strong> Debes aceptar esta tarea antes de poder trabajar en ella o subir versiones.
+                </span>
+              </div>
+              <div className="flex items-center justify-end gap-2">
                 <button
                   type="button"
-                  disabled={procesandoDecision !== null}
-                  onClick={() => handleDictamenRapido('RECHAZAR')}
+                  disabled={procesandoAsignacion !== null}
+                  onClick={() => handleResponderAsignacion('RECHAZAR')}
                   className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-500 font-bold text-xs transition flex items-center gap-1 border border-rose-500/30 disabled:opacity-50"
                 >
-                  {procesandoDecision === 'RECHAZAR' ? (
+                  {procesandoAsignacion === 'RECHAZAR' ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
                     <XCircle className="w-3.5 h-3.5" />
@@ -386,31 +416,88 @@ export default function NotionSlideOver({
                 </button>
                 <button
                   type="button"
-                  disabled={procesandoDecision !== null}
-                  onClick={() => handleDictamenRapido('APROBAR')}
-                  className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs transition flex items-center gap-1 disabled:opacity-50"
+                  disabled={procesandoAsignacion !== null}
+                  onClick={() => handleResponderAsignacion('ACEPTAR')}
+                  className="px-4 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs transition flex items-center gap-1.5 disabled:opacity-50"
                 >
-                  {procesandoDecision === 'APROBAR' ? (
+                  {procesandoAsignacion === 'ACEPTAR' ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />
                   ) : (
                     <CheckCircle2 className="w-3.5 h-3.5" />
                   )}
-                  <span>Aprobar</span>
+                  <span>Aceptar Asignación</span>
                 </button>
-              </>
-            )}
-
-            {onDictaminar && (
-              <button
-                type="button"
-                onClick={() => onDictaminar(item)}
-                className="px-4 py-1.5 rounded-lg bg-gradient-to-r from-upt-gold to-amber-400 hover:brightness-110 text-slate-950 font-bold text-xs transition flex items-center gap-1.5 shadow-sm"
+              </div>
+            </div>
+          ) : (
+            <>
+              <Link
+                href={`/cambios/nueva?ecsId=${item.id}`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition inline-flex items-center gap-1.5 ${
+                  isLight
+                    ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+                    : 'bg-white/5 border-white/10 text-slate-200 hover:bg-white/10'
+                }`}
               >
-                <CheckCircle2 className="w-3.5 h-3.5 text-slate-950" />
-                <span>Ir al Dictamen</span>
-              </button>
-            )}
-          </div>
+                <GitPullRequest className="w-3.5 h-3.5 text-rose-500" />
+                <span>Solicitar Cambio (RFC)</span>
+              </Link>
+
+              <div className="flex items-center gap-2">
+                {onCrearVersion && (
+                  <button
+                    type="button"
+                    onClick={() => onCrearVersion(item)}
+                    className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 font-medium text-xs transition border border-white/10"
+                  >
+                    Nueva Versión
+                  </button>
+                )}
+
+                {canApprove && isPendienteDictamen && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={procesandoDecision !== null}
+                      onClick={() => handleDictamenRapido('RECHAZAR')}
+                      className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-500 font-bold text-xs transition flex items-center gap-1 border border-rose-500/30 disabled:opacity-50"
+                    >
+                      {procesandoDecision === 'RECHAZAR' ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <XCircle className="w-3.5 h-3.5" />
+                      )}
+                      <span>Rechazar</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={procesandoDecision !== null}
+                      onClick={() => handleDictamenRapido('APROBAR')}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs transition flex items-center gap-1 disabled:opacity-50"
+                    >
+                      {procesandoDecision === 'APROBAR' ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                      )}
+                      <span>Aprobar</span>
+                    </button>
+                  </>
+                )}
+
+                {onDictaminar && (
+                  <button
+                    type="button"
+                    onClick={() => onDictaminar(item)}
+                    className="px-4 py-1.5 rounded-lg bg-gradient-to-r from-upt-gold to-amber-400 hover:brightness-110 text-slate-950 font-bold text-xs transition flex items-center gap-1.5 shadow-sm"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5 text-slate-950" />
+                    <span>Ir al Dictamen</span>
+                  </button>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </div>
     </div>

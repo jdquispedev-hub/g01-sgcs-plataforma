@@ -158,6 +158,13 @@ export default function EntregablesDataGrid({
     (etapas || []).forEach((etapa) => {
       const rows: GridRow[] = [];
       (etapa.actividades || []).forEach((act) => {
+        // Las tareas delegadas solo figuran en las fases activas una vez que el responsable las ACEPTA
+        if (
+          act.estado_asignacion === 'PENDIENTE_ACEPTACION' ||
+          act.estado_asignacion === 'RECHAZADA'
+        ) {
+          return;
+        }
         const linkedEcs = act.ecs ? ecsById.get(act.ecs.id) || act.ecs : null;
         const estadoInfo = getEstadoFromEcs(linkedEcs, act.estado_asignacion);
         const respName =
@@ -181,7 +188,29 @@ export default function EntregablesDataGrid({
           estadoTone: estadoInfo.tone,
           versionLabel: estadoInfo.version,
           plazoLabel: inicio && fin ? `${inicio} - ${fin}` : 'Por definir',
-          rawEcs: linkedEcs ? toSlideOverItem(linkedEcs) : null,
+          rawEcs: linkedEcs
+            ? {
+                ...toSlideOverItem(linkedEcs),
+                actividadId: act.id,
+                estadoAsignacion: act.estado_asignacion as SlideOverItem['estadoAsignacion'],
+              }
+            : {
+                id: act.id,
+                codigo: act.codigo_caso_uso || 'ACT',
+                nombre: act.titulo,
+                tipo: 'ACTIVIDAD',
+                descripcion: null,
+                ubicacion: 'Cronograma de Proyecto',
+                responsable: act.responsable
+                  ? {
+                      id: act.responsable.id,
+                      nombre_completo: act.responsable.nombre_completo,
+                      email: act.responsable.email || '',
+                    }
+                  : undefined,
+                actividadId: act.id,
+                estadoAsignacion: act.estado_asignacion as SlideOverItem['estadoAsignacion'],
+              },
         });
       });
 
@@ -387,6 +416,7 @@ export default function EntregablesDataGrid({
             <PhaseTableGroup
               key={section.key}
               section={section}
+              metodologia={metodologia}
               globalFilter={globalFilter}
               isCollapsed={false}
               onToggle={() => {}}
@@ -400,8 +430,16 @@ export default function EntregablesDataGrid({
   );
 }
 
+const RUP_MILESTONES: Record<string, { code: string; title: string }> = {
+  INICIO: { code: 'Hito LCO', title: 'Lifecycle Objectives — Alcance y SRS inicial' },
+  ELABORACION: { code: 'Hito LCA', title: 'Lifecycle Architecture — Línea Base de Arquitectura (SAD)' },
+  CONSTRUCCION: { code: 'Hito IOC', title: 'Initial Operational Capability — Código y Pruebas' },
+  TRANSICION: { code: 'Hito PR', title: 'Product Release — Entrega formal y UAT' },
+};
+
 function PhaseTableGroup({
   section,
+  metodologia,
   globalFilter,
   isCollapsed,
   onToggle,
@@ -409,12 +447,14 @@ function PhaseTableGroup({
   isLight,
 }: {
   section: { key: string; title: string; fase: string; rows: GridRow[] };
+  metodologia: string;
   globalFilter: string;
   isCollapsed: boolean;
   onToggle: () => void;
   onSelectItem: (item: SlideOverItem) => void;
   isLight: boolean;
 }) {
+  const milestone = metodologia === 'RUP' ? RUP_MILESTONES[section.fase] : undefined;
   const filteredRows = useMemo(() => {
     const q = globalFilter.trim().toLowerCase();
     if (!q) return section.rows;
@@ -456,6 +496,18 @@ function PhaseTableGroup({
           <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-500 border border-amber-500/20">
             {section.fase}
           </span>
+          {milestone && (
+            <span
+              title={milestone.title}
+              className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
+                isLight
+                  ? 'bg-sky-50 text-sky-700 border-sky-200'
+                  : 'bg-sky-500/10 text-sky-400 border-sky-500/25'
+              }`}
+            >
+              {milestone.code}
+            </span>
+          )}
         </div>
         <span className="text-[11px] font-medium text-slate-400 shrink-0">
           {filteredRows.length} {filteredRows.length === 1 ? 'entregable' : 'entregables'}

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
-import { TipoEcs } from '@prisma/client';
+import { TipoEcs, EstadoAsignacion } from '@prisma/client';
 
 // Esquema de validación para registrar y actualizar ECS (RNF-05)
 const ecsSchema = z.object({
@@ -70,14 +70,30 @@ export async function GET(request: NextRequest) {
           },
           orderBy: { created_at: 'desc' },
         },
+        actividades_cronograma: {
+          select: {
+            id: true,
+            estado_asignacion: true,
+          },
+          orderBy: { created_at: 'desc' },
+          take: 1,
+        },
       },
       orderBy: { created_at: 'desc' },
       take: 100, // Paginación inicial rápida para asegurar RNF-04
     });
 
+    const isAdmin = ['SUPERADMIN', 'ADMINISTRADOR'].includes(session.rol);
+    const dataFiltrada = isAdmin
+      ? ecsList
+      : ecsList.filter((item) => {
+          const estadoAsig = item.actividades_cronograma?.[0]?.estado_asignacion;
+          return estadoAsig !== 'PENDIENTE_ACEPTACION' && estadoAsig !== 'RECHAZADA';
+        });
+
     return NextResponse.json({
       success: true,
-      data: ecsList,
+      data: dataFiltrada,
     });
   } catch (error) {
     console.error('Error al consultar ECS:', error);
@@ -96,6 +112,13 @@ export async function POST(request: NextRequest) {
     const session = await getSession();
     if (!session) {
       return NextResponse.json({ success: false, message: 'No autenticado' }, { status: 401 });
+    }
+
+    if (!['SUPERADMIN', 'ADMINISTRADOR'].includes(session.rol)) {
+      return NextResponse.json(
+        { success: false, message: 'Solo el Gerente o Administrador puede crear y delegar entregables' },
+        { status: 403 }
+      );
     }
 
     const body = await request.json();
@@ -168,6 +191,30 @@ export async function POST(request: NextRequest) {
           atributos_personalizados: data.atributos_personalizados,
         },
       });
+
+      // Crear actividad de asignación pendiente para que el responsable deba Aceptar/Rechazar antes de trabajar
+      if (data.responsable_id) {
+        const primeraEtapa = await tx.etapaProyecto.findFirst({
+          where: { proyecto_id: data.proyecto_id },
+          orderBy: { orden: 'asc' },
+        });
+
+        await tx.actividadCronograma.create({
+          data: {
+            proyecto_id: data.proyecto_id,
+            etapa_id: primeraEtapa?.id || null,
+            titulo: `${ecsCreado.codigo}: ${ecsCreado.nombre}`,
+            descripcion: ecsCreado.descripcion || null,
+            codigo_caso_uso: 'CU01',
+            fecha_inicio: primeraEtapa?.fecha_inicio || new Date(),
+            fecha_fin:
+              primeraEtapa?.fecha_fin || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+            responsable_id: data.responsable_id,
+            ecs_id: ecsCreado.id,
+            estado_asignacion: EstadoAsignacion.PENDIENTE_ACEPTACION,
+          },
+        });
+      }
 
       // Auditoría automática (RNF-10)
       await tx.auditoriaLog.create({
