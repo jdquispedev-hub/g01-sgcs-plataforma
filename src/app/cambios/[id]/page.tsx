@@ -105,7 +105,7 @@ export default function DetalleRfcPage() {
 
   // Rol del usuario actual
   const [userRole, setUserRole] = useState<string>('');
-  const [rubro, setRubro] = useState<string>('CONSTRUCCION');
+  const [rubro, setRubro] = useState<string>('SOFTWARE');
 
   // Formulario Evaluación de Impacto (RF-13)
   const [impacto, setImpacto] = useState<'BAJO' | 'MEDIO' | 'ALTO' | 'CRITICO'>('MEDIO');

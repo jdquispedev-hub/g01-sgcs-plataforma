@@ -42,38 +42,20 @@ interface UsuarioColaborador {
   };
 }
 
-const SUGERENCIAS_CARGO: Record<string, string[]> = {
-  CONSTRUCCION: [
-    'Arquitecto Proyectista',
-    'Ingeniero Residente',
-    'Ingeniero Estructural',
-    'Topógrafo de Campo',
-    'Supervisor SSOMA',
-    'Maestro de Obra',
-    'Jefe de Producción / Encofrados',
-  ],
-  SOFTWARE: [
-    'Tech Lead / Líder Técnico',
-    'Arquitecto de Software',
-    'Backend Engineer',
-    'Frontend Engineer',
-    'QA Automation / Tester',
-    'Diseñador UI/UX',
-    'DevOps Engineer',
-  ],
-  VETERINARIA: [
-    'Médico Veterinario Cirujano',
-    'Veterinario de Consulta General',
-    'Asistente Clínico y Cuidados',
-    'Especialista en Diagnóstico por Imágenes',
-    'Farmacéutico Veterinario',
-  ],
-};
+const CARGOS_SUGERIDOS: string[] = [
+  'Líder de Proyecto / Scrum Master',
+  'Tech Lead / Arquitecto de Software',
+  'Analista de Requisitos',
+  'Backend Engineer',
+  'Frontend Engineer',
+  'QA Automation / Tester',
+  'Diseñador UI/UX',
+];
 
 export default function UsuariosPage() {
   const [usuarios, setUsuarios] = useState<UsuarioColaborador[]>([]);
   const [loading, setLoading] = useState(true);
-  const [rubro, setRubro] = useState<string>('CONSTRUCCION');
+  const [rubro, setRubro] = useState<string>('SOFTWARE');
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [modalEditUser, setModalEditUser] = useState<UsuarioColaborador | null>(null);
@@ -248,7 +230,7 @@ export default function UsuariosPage() {
     }
   };
 
-  const sugerencias = SUGERENCIAS_CARGO[rubro] || SUGERENCIAS_CARGO.CONSTRUCCION;
+  const sugerencias = CARGOS_SUGERIDOS;
 
   if (currentUser && currentUser.rol !== 'ADMINISTRADOR' && currentUser.rol !== 'SUPERADMIN') {
     return (
@@ -515,21 +497,15 @@ export default function UsuariosPage() {
                   type="text"
                   value={cargo}
                   onChange={(e) => setCargo(e.target.value)}
-                  placeholder={
-                    rubro === 'CONSTRUCCION'
-                      ? 'Ej. Arquitecto Proyectista / Ing. Residente'
-                      : rubro === 'SOFTWARE'
-                      ? 'Ej. Tech Lead / Backend Engineer'
-                      : 'Ej. Médico Veterinario Cirujano'
-                  }
+                  placeholder="Ej. Tech Lead / Arquitecto / Desarrollador"
                   className="w-full px-3.5 py-2 bg-[#1A1D25] border border-white/10 rounded-xl font-bold text-white placeholder:text-slate-500 focus:border-purple-400 transition"
                 />
                 
-                {/* Sugerencias Rápidas según el rubro */}
+                {/* Sugerencias Rápidas de Roles */}
                 <div className="pt-1">
                   <span className="flex items-center gap-1.5 text-[10px] font-black text-purple-300 uppercase tracking-wider mb-1.5">
                     <Info className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                    <span>Cargos frecuentes de {rubro === 'CONSTRUCCION' ? 'Construcción' : rubro === 'SOFTWARE' ? 'Software' : 'Veterinaria'}:</span>
+                    <span>Cargos frecuentes del equipo:</span>
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     {sugerencias.map((sug) => (

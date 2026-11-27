@@ -56,7 +56,7 @@ export default function EcsDetailPage({ params }: { params: { id: string } }) {
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [currentUserRole, setCurrentUserRole] = useState<string>('');
   const [currentUserId, setCurrentUserId] = useState<string>('');
-  const [rubro, setRubro] = useState<string>('CONSTRUCCION');
+  const [rubro, setRubro] = useState<string>('SOFTWARE');
   const [loading, setLoading] = useState(true);
 
   // Modal nueva versión
