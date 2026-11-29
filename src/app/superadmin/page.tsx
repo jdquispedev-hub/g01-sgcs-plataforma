@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
+import { ConfirmDialog } from '@/components/UiFeedback';
 import {
   ShieldCheck,
   LogOut,
@@ -133,14 +134,17 @@ export default function SuperAdminPage() {
     }
   };
 
-  // Alternar estado activo / suspendido de organización
-  const handleToggleEstado = async (org: OrganizacionData) => {
-    const nuevoEstado = !org.activo;
-    const confirmMsg = nuevoEstado
-      ? `¿Desea reactivar el acceso a la empresa "${org.nombre}"?`
-      : `¿Está seguro de suspender a la empresa "${org.nombre}"? Ningún usuario podrá ingresar mientras esté suspendida.`;
+  const [confirmToggleOrg, setConfirmToggleOrg] = useState<OrganizacionData | null>(null);
 
-    if (!confirm(confirmMsg)) return;
+  // Alternar estado activo / suspendido de organización
+  const handleToggleEstado = (org: OrganizacionData) => {
+    setConfirmToggleOrg(org);
+  };
+
+  const executeToggleEstado = async () => {
+    if (!confirmToggleOrg) return;
+    const org = confirmToggleOrg;
+    const nuevoEstado = !org.activo;
 
     try {
       setActionLoadingId(org.id);
@@ -166,6 +170,7 @@ export default function SuperAdminPage() {
           tipo: 'success',
           texto: `La empresa "${org.nombre}" fue ${nuevoEstado ? 'activada' : 'suspendida'} correctamente.`,
         });
+        setConfirmToggleOrg(null);
       } else {
         setFeedbackMsg({
           tipo: 'error',
@@ -197,10 +202,16 @@ export default function SuperAdminPage() {
       if (res.ok && data.success) {
         window.location.href = '/dashboard';
       } else {
-        alert(data.message || 'No se pudo iniciar el modo supervisión');
+        setFeedbackMsg({
+          tipo: 'error',
+          texto: data.message || 'No se pudo iniciar el modo supervisión',
+        });
       }
     } catch {
-      alert('Error al conectar con el servidor de supervisión');
+      setFeedbackMsg({
+        tipo: 'error',
+        texto: 'Error al conectar con el servidor de supervisión',
+      });
     } finally {
       setActionLoadingId(null);
     }
@@ -810,6 +821,21 @@ export default function SuperAdminPage() {
           </div>
         )}
       </AnimatePresence>
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmToggleOrg)}
+        title={confirmToggleOrg?.activo ? 'Suspender empresa cliente' : 'Reactivar empresa cliente'}
+        description={
+          confirmToggleOrg?.activo
+            ? `¿Está seguro de suspender a la empresa "${confirmToggleOrg?.nombre}"? Ningún usuario podrá ingresar mientras esté suspendida.`
+            : `¿Desea reactivar el acceso a la empresa "${confirmToggleOrg?.nombre}"?`
+        }
+        confirmLabel={confirmToggleOrg?.activo ? 'Sí, suspender' : 'Sí, reactivar'}
+        variant={confirmToggleOrg?.activo ? 'danger' : 'primary'}
+        loading={Boolean(confirmToggleOrg && actionLoadingId === confirmToggleOrg.id)}
+        onCancel={() => setConfirmToggleOrg(null)}
+        onConfirm={executeToggleEstado}
+      />
     </div>
   );
 }

@@ -27,6 +27,7 @@ import {
 import AppShell from '@/components/AppShell';
 import { useActiveProject } from '@/components/ProjectContext';
 import LifecycleStepper from '@/components/LifecycleStepper';
+import { ConfirmDialog, ToastBanner, ToastState } from '@/components/UiFeedback';
 
 interface VersionPendiente {
   id: string;
@@ -142,14 +143,24 @@ export default function AprobacionesPage() {
     router.refresh();
   };
 
-  const handleDictaminarVersion = async (
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const [confirmDecision, setConfirmDecision] = useState<{
+    ecsId: string;
+    versionId: string;
+    decision: 'APROBAR' | 'RECHAZAR';
+  } | null>(null);
+
+  const handleDictaminarVersion = (
     ecsId: string,
     versionId: string,
     decision: 'APROBAR' | 'RECHAZAR'
   ) => {
-    if (!confirm(`¿Confirmas ${decision === 'APROBAR' ? 'APROBAR' : 'RECHAZAR'} esta versión formalmente?`)) {
-      return;
-    }
+    setConfirmDecision({ ecsId, versionId, decision });
+  };
+
+  const executeDictaminarVersion = async () => {
+    if (!confirmDecision) return;
+    const { ecsId, versionId, decision } = confirmDecision;
 
     setActionLoadingId(versionId);
     try {
@@ -161,11 +172,16 @@ export default function AprobacionesPage() {
       const data = await res.json();
       if (data.success) {
         await mutateEcs();
+        setToast({
+          type: 'success',
+          message: `Versión ${decision === 'APROBAR' ? 'aprobada' : 'rechazada'} formalmente.`,
+        });
+        setConfirmDecision(null);
       } else {
-        alert(data.message || 'Error al dictaminar versión');
+        setToast({ type: 'error', message: data.message || 'Error al dictaminar versión' });
       }
     } catch {
-      alert('Error de conexión al procesar el dictamen');
+      setToast({ type: 'error', message: 'Error de conexión al procesar el dictamen' });
     } finally {
       setActionLoadingId(null);
     }
@@ -534,6 +550,25 @@ export default function AprobacionesPage() {
           </div>
         )}
       </main>
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmDecision)}
+        title={
+          confirmDecision?.decision === 'APROBAR'
+            ? 'Aprobar versión formalmente'
+            : 'Rechazar versión formalmente'
+        }
+        description={`¿Confirmas ${
+          confirmDecision?.decision === 'APROBAR' ? 'APROBAR' : 'RECHAZAR'
+        } esta versión? Esta acción quedará registrada en la auditoría.`}
+        confirmLabel={confirmDecision?.decision === 'APROBAR' ? 'Sí, aprobar' : 'Sí, rechazar'}
+        variant={confirmDecision?.decision === 'RECHAZAR' ? 'danger' : 'primary'}
+        loading={Boolean(confirmDecision && actionLoadingId === confirmDecision.versionId)}
+        onCancel={() => setConfirmDecision(null)}
+        onConfirm={executeDictaminarVersion}
+      />
+
+      <ToastBanner toast={toast} onClose={() => setToast(null)} />
     </AppShell>
   );
 }

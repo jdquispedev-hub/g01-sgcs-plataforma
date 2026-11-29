@@ -34,6 +34,7 @@ import {
 import GuiaFlujoModal from '@/components/GuiaFlujoModal';
 import CommandPalette from '@/components/CommandPalette';
 import { useSgcsTheme } from '@/components/ThemeProvider';
+import { ToastBanner, ToastState } from '@/components/UiFeedback';
 
 export interface NavbarUser {
   userId?: string;
@@ -185,6 +186,8 @@ export default function NavbarPrincipal({ user: userProp, onLogout, hideNavTabs 
     }
   };
 
+  const [toast, setToast] = useState<ToastState | null>(null);
+
   const handleRevertSuperadmin = async () => {
     try {
       const res = await fetch('/api/superadmin/impersonate/revert', { method: 'POST' });
@@ -192,9 +195,11 @@ export default function NavbarPrincipal({ user: userProp, onLogout, hideNavTabs 
       if (data.success) {
         router.push(data.redirectUrl || '/superadmin');
         router.refresh();
+      } else {
+        setToast({ type: 'error', message: data.message || 'No se pudo volver al panel SuperAdmin' });
       }
     } catch {
-      alert('Error al volver al panel SuperAdmin');
+      setToast({ type: 'error', message: 'Error al volver al panel SuperAdmin' });
     }
   };
 
@@ -613,6 +618,8 @@ export default function NavbarPrincipal({ user: userProp, onLogout, hideNavTabs 
 
       {/* Paleta de Comandos Global (Ctrl + K) */}
       <CommandPalette open={commandOpen} onOpenChange={setCommandOpen} user={user} />
+
+      <ToastBanner toast={toast} onClose={() => setToast(null)} />
     </>
   );
 }

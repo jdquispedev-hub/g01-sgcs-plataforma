@@ -23,6 +23,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { useSgcsTheme } from '@/components/ThemeProvider';
+import { ConfirmDialog } from '@/components/UiFeedback';
 
 export interface SlideOverItem {
   id: string;
@@ -64,21 +65,13 @@ export default function NotionSlideOver({
   const [procesandoDecision, setProcesandoDecision] = useState<'APROBAR' | 'RECHAZAR' | null>(null);
   const [procesandoAsignacion, setProcesandoAsignacion] = useState<'ACEPTAR' | 'RECHAZAR' | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [rejectModalOpen, setRejectModalOpen] = useState(false);
 
   const isPendienteAceptacion =
     Boolean(item?.actividadId) && item?.estadoAsignacion === 'PENDIENTE_ACEPTACION';
 
-  const handleResponderAsignacion = async (accion: 'ACEPTAR' | 'RECHAZAR') => {
+  const submitRespuestaAsignacion = async (accion: 'ACEPTAR' | 'RECHAZAR', motivo?: string) => {
     if (!item?.actividadId) return;
-    let motivo: string | undefined;
-    if (accion === 'RECHAZAR') {
-      const input = window.prompt('Ingresa el motivo del rechazo (mínimo 5 caracteres):');
-      if (!input || input.trim().length < 5) {
-        setFeedback('Debes ingresar un motivo válido (mínimo 5 caracteres) para rechazar.');
-        return;
-      }
-      motivo = input.trim();
-    }
 
     setProcesandoAsignacion(accion);
     setFeedback(null);
@@ -93,6 +86,7 @@ export default function NotionSlideOver({
         setFeedback(data.message || 'No se pudo procesar tu respuesta.');
         return;
       }
+      setRejectModalOpen(false);
       onSuccessAction?.();
       onClose();
     } catch {
@@ -100,6 +94,15 @@ export default function NotionSlideOver({
     } finally {
       setProcesandoAsignacion(null);
     }
+  };
+
+  const handleResponderAsignacion = async (accion: 'ACEPTAR' | 'RECHAZAR') => {
+    if (!item?.actividadId) return;
+    if (accion === 'RECHAZAR') {
+      setRejectModalOpen(true);
+      return;
+    }
+    await submitRespuestaAsignacion('ACEPTAR');
   };
 
   useEffect(() => {
@@ -500,6 +503,20 @@ export default function NotionSlideOver({
           )}
         </div>
       </div>
+
+      <ConfirmDialog
+        isOpen={rejectModalOpen}
+        title="Rechazar asignación"
+        description="Indica el motivo por el cual no puedes asumir esta tarea para notificar al Administrador."
+        confirmLabel="Confirmar rechazo"
+        variant="danger"
+        inputLabel="Motivo del rechazo *"
+        inputPlaceholder="Ej. Sobrecarga en el frente actual o falta de planos..."
+        inputMinLength={5}
+        loading={procesandoAsignacion === 'RECHAZAR'}
+        onCancel={() => setRejectModalOpen(false)}
+        onConfirm={(motivo) => submitRespuestaAsignacion('RECHAZAR', motivo)}
+      />
     </div>
   );
 }

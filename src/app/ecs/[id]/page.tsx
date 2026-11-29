@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import AppShell from '@/components/AppShell';
 import { getTerminologia } from '@/lib/terminologia';
+import { toDateInputString, validateWithinProjectRange } from '@/lib/date-range';
+import { ConfirmDialog, ToastBanner, ToastState } from '@/components/UiFeedback';
 import { 
   ShieldCheck, 
   ArrowLeft, 
@@ -45,7 +47,14 @@ interface EcsDetail {
   tipo: string;
   descripcion: string | null;
   ubicacion: string;
-  proyecto: { id: string; codigo: string; nombre: string };
+  fecha_limite?: string | null;
+  proyecto: {
+    id: string;
+    codigo: string;
+    nombre: string;
+    fecha_inicio?: string | null;
+    fecha_estimada_fin?: string | null;
+  };
   responsable: { id: string; nombre_completo: string; email: string };
   versiones: VersionItem[];
 }
@@ -72,7 +81,16 @@ export default function EcsDetailPage({ params }: { params: { id: string } }) {
   const [editNombre, setEditNombre] = useState('');
   const [editDescripcion, setEditDescripcion] = useState('');
   const [editUbicacion, setEditUbicacion] = useState('');
+  const [editFechaLimite, setEditFechaLimite] = useState('');
+  const [editError, setEditError] = useState<string | null>(null);
   const [savingEdit, setSavingEdit] = useState(false);
+
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const [confirmDecision, setConfirmDecision] = useState<{
+    versionId: string;
+    decision: 'APROBAR' | 'RECHAZAR';
+  } | null>(null);
+  const [processingDecision, setProcessingDecision] = useState(false);
 
   const loadDetail = async () => {
     setLoading(true);
@@ -90,6 +108,7 @@ export default function EcsDetailPage({ params }: { params: { id: string } }) {
         setEditNombre(dataEcs.data.nombre);
         setEditDescripcion(dataEcs.data.descripcion || '');
         setEditUbicacion(dataEcs.data.ubicacion);
+        setEditFechaLimite(toDateInputString(dataEcs.data.fecha_limite));
       }
       if (dataMe.success) {
         const u = dataMe.data?.user || dataMe.user;
@@ -152,29 +171,56 @@ export default function EcsDetailPage({ params }: { params: { id: string } }) {
     }
   };
 
-  const handleDictaminarVersion = async (versionId: string, decision: 'APROBAR' | 'RECHAZAR') => {
-    if (!confirm(`¿Está seguro de ${decision.toLowerCase()} esta versión formalmente?`)) return;
+  const handleDictaminarVersion = (versionId: string, decision: 'APROBAR' | 'RECHAZAR') => {
+    setConfirmDecision({ versionId, decision });
+  };
+
+  const executeDictaminarVersion = async () => {
+    if (!confirmDecision) return;
+    setProcessingDecision(true);
 
     try {
-      const res = await fetch(`/api/ecs/${params.id}/versiones/${versionId}`, {
+      const res = await fetch(`/api/ecs/${params.id}/versiones/${confirmDecision.versionId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ decision }),
+        body: JSON.stringify({ decision: confirmDecision.decision }),
       });
 
       const data = await res.json();
       if (data.success) {
+        setToast({
+          type: 'success',
+          message: `Versión ${confirmDecision.decision === 'APROBAR' ? 'aprobada' : 'rechazada'} formalmente.`,
+        });
+        setConfirmDecision(null);
         loadDetail();
       } else {
-        alert(data.message);
+        setToast({ type: 'error', message: data.message || 'No se pudo dictaminar la versión' });
       }
     } catch {
-      alert('Error al dictaminar versión');
+      setToast({ type: 'error', message: 'Error al dictaminar versión' });
+    } finally {
+      setProcessingDecision(false);
     }
   };
 
   const handleUpdateEcs = async (e: React.FormEvent) => {
     e.preventDefault();
+    setEditError(null);
+
+    if (editFechaLimite && ecs?.proyecto) {
+      const rangoError = validateWithinProjectRange({
+        end: editFechaLimite,
+        projectStart: ecs.proyecto.fecha_inicio,
+        projectEnd: ecs.proyecto.fecha_estimada_fin,
+        entityLabel: 'el entregable',
+      });
+      if (rangoError) {
+        setEditError(rangoError);
+        return;
+      }
+    }
+
     setSavingEdit(true);
 
     try {
@@ -185,18 +231,20 @@ export default function EcsDetailPage({ params }: { params: { id: string } }) {
           nombre: editNombre,
           descripcion: editDescripcion,
           ubicacion: editUbicacion,
+          fecha_limite: editFechaLimite || null,
         }),
       });
 
       const data = await res.json();
       if (data.success) {
         setModalEditOpen(false);
+        setToast({ type: 'success', message: 'Datos del entregable actualizados.' });
         loadDetail();
       } else {
-        alert(data.message);
+        setEditError(data.message || 'No se pudo actualizar el entregable');
       }
     } catch {
-      alert('Error al actualizar el ECS');
+      setEditError('Error al conectar con el servidor');
     } finally {
       setSavingEdit(false);
     }
@@ -266,7 +314,11 @@ export default function EcsDetailPage({ params }: { params: { id: string } }) {
 
           <div className="flex items-center gap-2 shrink-0">
             <button
-              onClick={() => setModalEditOpen(true)}
+              onClick={() => {
+                setEditError(null);
+                setEditFechaLimite(toDateInputString(ecs.fecha_limite));
+                setModalEditOpen(true);
+              }}
               className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 font-semibold text-xs transition flex items-center gap-1.5 border border-white/10"
             >
               <Edit3 className="w-3.5 h-3.5 text-amber-400" />
@@ -287,7 +339,7 @@ export default function EcsDetailPage({ params }: { params: { id: string } }) {
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1 w-full space-y-6">
         {/* Ficha Resumen del ECS */}
         <div className="bg-[#1A1D25] rounded-2xl p-6 border border-white/10 shadow-md">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
             <div>
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tipo de Elemento</p>
               <p className="text-sm font-bold text-white mt-1">{ecs.tipo}</p>
@@ -301,6 +353,28 @@ export default function EcsDetailPage({ params }: { params: { id: string } }) {
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Responsable Técnico</p>
               <p className="text-sm font-bold text-white mt-1">{ecs.responsable.nombre_completo}</p>
               <span className="text-[11px] text-slate-400">{ecs.responsable.email}</span>
+            </div>
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Fecha Límite</p>
+              {ecs.fecha_limite ? (() => {
+                const fl = toDateInputString(ecs.fecha_limite);
+                const hoy = toDateInputString(new Date());
+                const vencida = fl && fl < hoy;
+                return (
+                  <span
+                    className={`inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-lg border mt-1.5 ${
+                      vencida
+                        ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                        : 'bg-amber-500/10 text-amber-300 border-amber-500/20'
+                    }`}
+                  >
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>{fl}</span>
+                  </span>
+                );
+              })() : (
+                <p className="text-xs text-slate-500 italic mt-1.5">Sin límite definido</p>
+              )}
             </div>
             <div>
               <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Ubicación / Repo</p>
@@ -572,6 +646,13 @@ export default function EcsDetailPage({ params }: { params: { id: string } }) {
             </div>
 
             <form onSubmit={handleUpdateEcs} className="space-y-4">
+              {editError && (
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                  <span>{editError}</span>
+                </div>
+              )}
+
               <div>
                 <label className="block text-xs font-bold text-slate-300 mb-1">Nombre</label>
                 <input
@@ -581,6 +662,27 @@ export default function EcsDetailPage({ params }: { params: { id: string } }) {
                   onChange={(e) => setEditNombre(e.target.value)}
                   className="w-full px-3.5 py-2 bg-[#14161E] border border-white/10 rounded-xl text-xs sm:text-sm text-white focus:outline-none focus:border-amber-400/50"
                 />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-300 mb-1">
+                  Fecha límite de entrega <span className="text-slate-500 font-normal">(Opcional)</span>
+                </label>
+                <input
+                  type="date"
+                  min={toDateInputString(ecs.proyecto.fecha_inicio) || undefined}
+                  max={toDateInputString(ecs.proyecto.fecha_estimada_fin) || undefined}
+                  value={editFechaLimite}
+                  onChange={(e) => setEditFechaLimite(e.target.value)}
+                  style={{ colorScheme: 'dark' }}
+                  className="w-full px-3.5 py-2 bg-[#14161E] border border-white/10 rounded-xl text-xs sm:text-sm text-white focus:outline-none focus:border-amber-400/50"
+                />
+                {(ecs.proyecto.fecha_inicio || ecs.proyecto.fecha_estimada_fin) && (
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    Rango del proyecto: {toDateInputString(ecs.proyecto.fecha_inicio) || '...'} al{' '}
+                    {toDateInputString(ecs.proyecto.fecha_estimada_fin) || 'Sin límite'}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -626,6 +728,25 @@ export default function EcsDetailPage({ params }: { params: { id: string } }) {
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmDecision)}
+        title={
+          confirmDecision?.decision === 'APROBAR'
+            ? 'Aprobar versión formalmente'
+            : 'Rechazar versión formalmente'
+        }
+        description={`¿Está seguro de ${
+          confirmDecision?.decision === 'APROBAR' ? 'aprobar' : 'rechazar'
+        } esta versión formalmente?`}
+        confirmLabel={confirmDecision?.decision === 'APROBAR' ? 'Sí, aprobar' : 'Sí, rechazar'}
+        variant={confirmDecision?.decision === 'RECHAZAR' ? 'danger' : 'primary'}
+        loading={processingDecision}
+        onCancel={() => setConfirmDecision(null)}
+        onConfirm={executeDictaminarVersion}
+      />
+
+      <ToastBanner toast={toast} onClose={() => setToast(null)} />
     </AppShell>
   );
 }
