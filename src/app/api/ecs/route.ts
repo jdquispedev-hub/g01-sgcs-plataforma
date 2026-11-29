@@ -215,6 +215,13 @@ export async function POST(request: NextRequest) {
           orderBy: { orden: 'asc' },
         });
 
+        const fechaFinActividad = data.fecha_limite
+          ? new Date(data.fecha_limite)
+          : primeraEtapa?.fecha_fin || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+        const rawInicioActividad = primeraEtapa?.fecha_inicio || new Date();
+        const fechaInicioActividad =
+          rawInicioActividad > fechaFinActividad ? fechaFinActividad : rawInicioActividad;
+
         await tx.actividadCronograma.create({
           data: {
             proyecto_id: data.proyecto_id,
@@ -222,10 +229,8 @@ export async function POST(request: NextRequest) {
             titulo: `${ecsCreado.codigo}: ${ecsCreado.nombre}`,
             descripcion: ecsCreado.descripcion || null,
             codigo_caso_uso: 'CU01',
-            fecha_inicio: primeraEtapa?.fecha_inicio || new Date(),
-            fecha_fin: data.fecha_limite
-              ? new Date(data.fecha_limite)
-              : primeraEtapa?.fecha_fin || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+            fecha_inicio: fechaInicioActividad,
+            fecha_fin: fechaFinActividad,
             responsable_id: data.responsable_id,
             ecs_id: ecsCreado.id,
             estado_asignacion: EstadoAsignacion.PENDIENTE_ACEPTACION,

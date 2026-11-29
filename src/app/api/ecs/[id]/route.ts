@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { TipoEcs } from '@prisma/client';
+import { validateWithinProjectRange } from '@/lib/date-range';
 
 const ecsUpdateSchema = z.object({
   nombre: z.string().min(3).max(200).optional(),
@@ -10,6 +11,7 @@ const ecsUpdateSchema = z.object({
   descripcion: z.string().optional(),
   ubicacion: z.string().min(1).optional(),
   responsable_id: z.string().uuid().optional(),
+  fecha_limite: z.string().optional().nullable(),
   atributos_personalizados: z.record(z.any()).optional(),
 });
 
@@ -85,6 +87,11 @@ export async function PUT(
         id: params.id,
         proyecto: { organizacion_id: session.organizacionId },
       },
+      include: {
+        proyecto: {
+          select: { fecha_inicio: true, fecha_estimada_fin: true },
+        },
+      },
     });
 
     if (!ecsExistente) {
@@ -92,6 +99,19 @@ export async function PUT(
     }
 
     const data = validation.data;
+
+    if (data.fecha_limite) {
+      const rangoError = validateWithinProjectRange({
+        end: data.fecha_limite,
+        projectStart: ecsExistente.proyecto.fecha_inicio,
+        projectEnd: ecsExistente.proyecto.fecha_estimada_fin,
+        entityLabel: 'el entregable',
+      });
+
+      if (rangoError) {
+        return NextResponse.json({ success: false, message: rangoError }, { status: 400 });
+      }
+    }
 
     // Actualización transaccional con auditoría (RNF-08, RNF-10)
     const ecsActualizado = await prisma.$transaction(async (tx) => {
@@ -103,6 +123,12 @@ export async function PUT(
           descripcion: data.descripcion ?? ecsExistente.descripcion,
           ubicacion: data.ubicacion ?? ecsExistente.ubicacion,
           responsable_id: data.responsable_id ?? ecsExistente.responsable_id,
+          fecha_limite:
+            data.fecha_limite === undefined
+              ? ecsExistente.fecha_limite
+              : data.fecha_limite
+                ? new Date(data.fecha_limite)
+                : null,
           atributos_personalizados: data.atributos_personalizados ?? (ecsExistente.atributos_personalizados as any),
         },
       });

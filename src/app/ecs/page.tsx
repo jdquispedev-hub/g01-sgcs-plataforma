@@ -55,6 +55,7 @@ interface EcsItem {
   atributos_personalizados: any;
   proyecto: { id: string; codigo: string; nombre: string };
   responsable: { id: string; nombre_completo: string; email: string };
+  fecha_limite?: string | null;
   versiones: { id: string; numero_version: string; estado: string; created_at: string }[];
   actividades_cronograma?: { id: string; estado_asignacion: string }[];
 }
@@ -700,6 +701,26 @@ export default function EcsPage() {
                         </span>
                       </div>
 
+                      {/* Fecha límite */}
+                      {item.fecha_limite && (() => {
+                        const fl = toDateInputString(item.fecha_limite);
+                        const hoy = toDateInputString(new Date());
+                        const vencida = fl && fl < hoy;
+                        return (
+                          <span
+                            className={`hidden md:inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded border ${
+                              vencida
+                                ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                                : 'bg-amber-500/10 text-amber-300 border-amber-500/20'
+                            }`}
+                            title="Fecha límite de entrega"
+                          >
+                            <Clock className="w-3 h-3" />
+                            <span>{fl}</span>
+                          </span>
+                        );
+                      })()}
+
                       {/* Versión */}
                       <div className="hidden sm:block">
                         {ultimaVersion ? (
@@ -861,6 +882,27 @@ export default function EcsPage() {
                           {ultimaVersion && renderBadgeEstado(ultimaVersion.estado)}
                         </div>
 
+                        {item.fecha_limite && (() => {
+                          const fl = toDateInputString(item.fecha_limite);
+                          const hoy = toDateInputString(new Date());
+                          const vencida = fl && fl < hoy;
+                          return (
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="text-slate-400 font-semibold text-[11px]">Fecha límite:</span>
+                              <span
+                                className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md border ${
+                                  vencida
+                                    ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+                                    : 'bg-amber-500/10 text-amber-300 border-amber-500/20'
+                                }`}
+                              >
+                                <Clock className="w-3 h-3" />
+                                <span>{fl}</span>
+                              </span>
+                            </div>
+                          );
+                        })()}
+
                         {/* Responsable con Avatar */}
                         <div className="flex items-center gap-2 pt-1 border-t border-white/5">
                           <div className="w-6 h-6 rounded-full bg-gradient-to-tr from-sky-600 to-indigo-600 text-white font-black text-[10px] flex items-center justify-center shrink-0">
@@ -955,10 +997,10 @@ export default function EcsPage() {
 
             <form onSubmit={handleCreateEcs} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* 1. Nombre del Entregable */}
+                {/* Nombre del Entregable */}
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-bold text-slate-200 mb-1">
-                    1. ¿Qué producto se va a construir o entregar? <span className="text-upt-gold">*</span>
+                    Nombre del entregable <span className="text-upt-gold">*</span>
                   </label>
                   <input
                     type="text"
@@ -970,10 +1012,58 @@ export default function EcsPage() {
                   />
                 </div>
 
-                {/* 2. Responsable */}
+                {/* Proyecto */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-200 mb-1">
+                    Proyecto <span className="text-upt-gold">*</span>
+                  </label>
+                  <select
+                    value={proyectoId}
+                    onChange={(e) => {
+                      const nextProjId = e.target.value;
+                      setProyectoId(nextProjId);
+                      const nextProj = auxData.proyectos.find((p) => p.id === nextProjId);
+                      const nextMin = toDateInputString(nextProj?.fecha_inicio);
+                      const nextMax = toDateInputString(nextProj?.fecha_estimada_fin);
+                      if (
+                        fechaLimite &&
+                        ((nextMin && fechaLimite < nextMin) || (nextMax && fechaLimite > nextMax))
+                      ) {
+                        setFechaLimite('');
+                      }
+                    }}
+                    className="w-full px-3 py-2 bg-[#14161E] border border-white/10 rounded-xl text-xs font-bold text-white focus:border-upt-gold transition cursor-pointer"
+                  >
+                    {auxData.proyectos.map((p) => (
+                      <option key={p.id} value={p.id} className="bg-[#1A1D25] text-white">
+                        {p.codigo} - {p.nombre}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Tipo de Entregable */}
+                <div>
+                  <label className="block text-xs font-bold text-slate-200 mb-1">
+                    Tipo de entregable <span className="text-upt-gold">*</span>
+                  </label>
+                  <select
+                    value={tipo}
+                    onChange={(e) => setTipo(e.target.value)}
+                    className="w-full px-3 py-2 bg-[#14161E] border border-white/10 rounded-xl text-xs font-bold text-white focus:border-upt-gold transition cursor-pointer"
+                  >
+                    {terminologia.ecsTipos.map((t) => (
+                      <option key={t.valor} value={t.valor} className="bg-[#1A1D25] text-white">
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                {/* Especialista Responsable */}
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-bold text-slate-200 mb-1">
-                    2. ¿Quién es el Especialista Responsable? <span className="text-upt-gold">*</span>
+                    Especialista responsable <span className="text-upt-gold">*</span>
                   </label>
                   <select
                     value={responsableId}
@@ -999,6 +1089,7 @@ export default function EcsPage() {
                     max={projMax || undefined}
                     value={fechaLimite}
                     onChange={(e) => setFechaLimite(e.target.value)}
+                    style={{ colorScheme: 'dark' }}
                     className="w-full px-3.5 py-2.5 bg-[#14161E] border border-white/10 rounded-xl text-xs sm:text-sm font-semibold text-white focus:border-upt-gold focus:ring-1 focus:ring-upt-gold/30 transition outline-hidden"
                   />
                   {(projMin || projMax) && (
@@ -1006,42 +1097,6 @@ export default function EcsPage() {
                       Rango permitido del proyecto: {projMin || '...'} al {projMax || 'Sin límite'}
                     </p>
                   )}
-                </div>
-
-                {/* 3. Tipo de Entregable */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-200 mb-1">
-                    3. Tipo de Producto <span className="text-upt-gold">*</span>
-                  </label>
-                  <select
-                    value={tipo}
-                    onChange={(e) => setTipo(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#14161E] border border-white/10 rounded-xl text-xs font-bold text-white focus:border-upt-gold transition cursor-pointer"
-                  >
-                    {terminologia.ecsTipos.map((t) => (
-                      <option key={t.valor} value={t.valor} className="bg-[#1A1D25] text-white">
-                        {t.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Proyecto */}
-                <div>
-                  <label className="block text-xs font-bold text-slate-200 mb-1">
-                    Proyecto <span className="text-upt-gold">*</span>
-                  </label>
-                  <select
-                    value={proyectoId}
-                    onChange={(e) => setProyectoId(e.target.value)}
-                    className="w-full px-3 py-2 bg-[#14161E] border border-white/10 rounded-xl text-xs font-bold text-white focus:border-upt-gold transition cursor-pointer"
-                  >
-                    {auxData.proyectos.map((p) => (
-                      <option key={p.id} value={p.id} className="bg-[#1A1D25] text-white">
-                        {p.codigo} - {p.nombre}
-                      </option>
-                    ))}
-                  </select>
                 </div>
               </div>
 
