@@ -38,6 +38,8 @@ export interface RupProyectoDetalle {
   cliente_nombre?: string;
   estado?: string;
   metodologia: string;
+  fecha_inicio?: string | Date | null;
+  fecha_estimada_fin?: string | Date | null;
   etapas: WorkspaceEtapa[];
   actividades_cronograma?: WorkspaceActividad[];
   elementos_config: WorkspaceEcsItem[];
@@ -378,6 +380,8 @@ export default function RupWorkspace({
           {activeTab === 'CRONOGRAMA' && (
             <CronogramaTimelineView
               proyectoId={proyectoDetalle.id}
+              proyectoFechaInicio={proyectoDetalle.fecha_inicio}
+              proyectoFechaFin={proyectoDetalle.fecha_estimada_fin}
               metodologia={metodologia}
               etapas={proyectoDetalle.etapas || []}
               actividadesCronograma={proyectoDetalle.actividades_cronograma || []}
@@ -428,6 +432,8 @@ export default function RupWorkspace({
             isOpen={modalNuevaOpen}
             onClose={() => setModalNuevaOpen(false)}
             proyectoId={proyectoDetalle.id}
+            proyectoFechaInicio={proyectoDetalle.fecha_inicio}
+            proyectoFechaFin={proyectoDetalle.fecha_estimada_fin}
             etapas={proyectoDetalle.etapas || []}
             elementosConfig={proyectoDetalle.elementos_config || []}
             onCreated={() => {

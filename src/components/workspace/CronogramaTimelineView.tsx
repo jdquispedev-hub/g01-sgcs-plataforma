@@ -17,6 +17,8 @@ import ModalNuevaActividad from '@/components/workspace/ModalNuevaActividad';
 
 interface CronogramaTimelineViewProps {
   proyectoId: string;
+  proyectoFechaInicio?: string | Date | null;
+  proyectoFechaFin?: string | Date | null;
   metodologia: string;
   etapas: WorkspaceEtapa[];
   actividadesCronograma?: WorkspaceActividad[];
@@ -27,6 +29,8 @@ interface CronogramaTimelineViewProps {
 
 export default function CronogramaTimelineView({
   proyectoId,
+  proyectoFechaInicio,
+  proyectoFechaFin,
   metodologia,
   etapas,
   actividadesCronograma = [],
@@ -317,6 +321,8 @@ export default function CronogramaTimelineView({
         isOpen={modalNuevaOpen}
         onClose={() => setModalNuevaOpen(false)}
         proyectoId={proyectoId}
+        proyectoFechaInicio={proyectoFechaInicio}
+        proyectoFechaFin={proyectoFechaFin}
         etapas={etapas}
         elementosConfig={elementosConfig}
         defaultEtapaId={activeEtapaIndex >= 0 ? etapas[activeEtapaIndex].id : undefined}

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { TipoEcs, EstadoAsignacion } from '@prisma/client';
+import { validateWithinProjectRange } from '@/lib/date-range';
 
 // Esquema de validación para registrar y actualizar ECS (RNF-05)
 const ecsSchema = z.object({
@@ -147,6 +148,19 @@ export async function POST(request: NextRequest) {
         { success: false, message: 'El proyecto indicado no pertenece a su organización' },
         { status: 403 }
       );
+    }
+
+    if (data.fecha_limite) {
+      const rangoError = validateWithinProjectRange({
+        end: data.fecha_limite,
+        projectStart: proyecto.fecha_inicio,
+        projectEnd: proyecto.fecha_estimada_fin,
+        entityLabel: 'el entregable',
+      });
+
+      if (rangoError) {
+        return NextResponse.json({ success: false, message: rangoError }, { status: 400 });
+      }
     }
 
     // Auto-generación de código si no fue provisto

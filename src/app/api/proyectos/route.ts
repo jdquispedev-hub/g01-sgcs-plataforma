@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { sembrarMetodologiaProyecto } from '@/lib/metodologias';
 import { MetodologiaProyecto } from '@prisma/client';
+import { toDateInputString } from '@/lib/date-range';
 
 export const dynamic = 'force-dynamic';
 
@@ -163,6 +164,13 @@ export async function POST(request: NextRequest) {
 
     const fInicio = fecha_inicio ? new Date(fecha_inicio) : new Date();
     const fFin = fecha_estimada_fin ? new Date(fecha_estimada_fin) : null;
+
+    if (fFin && toDateInputString(fFin) < toDateInputString(fInicio)) {
+      return NextResponse.json(
+        { success: false, message: 'La fecha límite del proyecto no puede ser anterior a la fecha de inicio.' },
+        { status: 400 }
+      );
+    }
 
     const nuevoProyecto = await prisma.proyectoCaso.create({
       data: {

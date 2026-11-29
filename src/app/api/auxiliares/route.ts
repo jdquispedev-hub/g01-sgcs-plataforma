@@ -14,7 +14,15 @@ export async function GET(request: NextRequest) {
     const [proyectos, usuarios] = await Promise.all([
       prisma.proyectoCaso.findMany({
         where: { organizacion_id: session.organizacionId },
-        select: { id: true, codigo: true, nombre: true, cliente_nombre: true, estado: true },
+        select: {
+          id: true,
+          codigo: true,
+          nombre: true,
+          cliente_nombre: true,
+          estado: true,
+          fecha_inicio: true,
+          fecha_estimada_fin: true,
+        },
         orderBy: { nombre: 'asc' },
       }),
       prisma.usuario.findMany({

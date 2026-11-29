@@ -32,6 +32,8 @@ export interface ScrumProyectoDetalle {
   cliente_nombre?: string;
   estado?: string;
   metodologia: string;
+  fecha_inicio?: string | Date | null;
+  fecha_estimada_fin?: string | Date | null;
   etapas: WorkspaceEtapa[];
   actividades_cronograma?: any[];
   elementos_config: WorkspaceEcsItem[];
@@ -343,6 +345,8 @@ export default function ScrumWorkspace({
           isOpen={modalNuevaTareaOpen}
           onClose={() => setModalNuevaTareaOpen(false)}
           proyectoId={proyectoDetalle.id}
+          proyectoFechaInicio={proyectoDetalle.fecha_inicio}
+          proyectoFechaFin={proyectoDetalle.fecha_estimada_fin}
           etapas={proyectoDetalle.etapas || []}
           elementosConfig={proyectoDetalle.elementos_config || []}
           defaultEtapaId={defaultEtapaId}

@@ -173,7 +173,13 @@ export default function ModalCrearProyecto({
                 type="date"
                 required
                 value={fechaInicio}
-                onChange={(e) => setFechaInicio(e.target.value)}
+                onChange={(e) => {
+                  const nuevaInicio = e.target.value;
+                  setFechaInicio(nuevaInicio);
+                  if (fechaFin && nuevaInicio && fechaFin < nuevaInicio) {
+                    setFechaFin(nuevaInicio);
+                  }
+                }}
                 style={{ colorScheme: isLight ? 'light' : 'dark' }}
                 className={inputClass}
               />
@@ -183,6 +189,7 @@ export default function ModalCrearProyecto({
               <input
                 type="date"
                 required
+                min={fechaInicio || undefined}
                 value={fechaFin}
                 onChange={(e) => setFechaFin(e.target.value)}
                 style={{ colorScheme: isLight ? 'light' : 'dark' }}

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { EstadoAsignacion } from '@prisma/client';
+import { validateWithinProjectRange } from '@/lib/date-range';
 
 export const dynamic = 'force-dynamic';
 
@@ -121,6 +122,18 @@ export async function POST(request: NextRequest) {
 
     if (!proyecto) {
       return NextResponse.json({ success: false, message: 'Proyecto no encontrado' }, { status: 404 });
+    }
+
+    const rangoError = validateWithinProjectRange({
+      start: data.fecha_inicio,
+      end: data.fecha_fin,
+      projectStart: proyecto.fecha_inicio,
+      projectEnd: proyecto.fecha_estimada_fin,
+      entityLabel: 'la actividad',
+    });
+
+    if (rangoError) {
+      return NextResponse.json({ success: false, message: rangoError }, { status: 400 });
     }
 
     const nuevaActividad = await prisma.actividadCronograma.create({

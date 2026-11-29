@@ -4,6 +4,7 @@ import { useEffect, useState, useMemo } from 'react';
 import useSWR from 'swr';
 import { fetcher } from '@/lib/fetcher';
 import { getTerminologia } from '@/lib/terminologia';
+import { toDateInputString, validateWithinProjectRange } from '@/lib/date-range';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import AppShell from '@/components/AppShell';
@@ -59,7 +60,13 @@ interface EcsItem {
 }
 
 interface AuxData {
-  proyectos: { id: string; codigo: string; nombre: string }[];
+  proyectos: {
+    id: string;
+    codigo: string;
+    nombre: string;
+    fecha_inicio?: string | null;
+    fecha_estimada_fin?: string | null;
+  }[];
   usuarios: { id: string; nombre_completo: string; email: string; cargo?: string | null }[];
 }
 
@@ -161,10 +168,28 @@ export default function EcsPage() {
     mutateEcs();
   };
 
+  const selectedProyecto = auxData.proyectos.find((p) => p.id === proyectoId);
+  const projMin = toDateInputString(selectedProyecto?.fecha_inicio);
+  const projMax = toDateInputString(selectedProyecto?.fecha_estimada_fin);
+
   const handleCreateEcs = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     setFormError(null);
+
+    if (fechaLimite) {
+      const rangoError = validateWithinProjectRange({
+        end: fechaLimite,
+        projectStart: projMin,
+        projectEnd: projMax,
+        entityLabel: 'el entregable',
+      });
+      if (rangoError) {
+        setFormError(rangoError);
+        return;
+      }
+    }
+
+    setSaving(true);
 
     const finalCodigo = codigo.trim()
       ? codigo.trim().toUpperCase()
@@ -970,10 +995,17 @@ export default function EcsPage() {
                   </label>
                   <input
                     type="date"
+                    min={projMin || undefined}
+                    max={projMax || undefined}
                     value={fechaLimite}
                     onChange={(e) => setFechaLimite(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-[#14161E] border border-white/10 rounded-xl text-xs sm:text-sm font-semibold text-white focus:border-upt-gold focus:ring-1 focus:ring-upt-gold/30 transition outline-hidden"
                   />
+                  {(projMin || projMax) && (
+                    <p className="text-[11px] text-slate-400 mt-1">
+                      Rango permitido del proyecto: {projMin || '...'} al {projMax || 'Sin límite'}
+                    </p>
+                  )}
                 </div>
 
                 {/* 3. Tipo de Entregable */}

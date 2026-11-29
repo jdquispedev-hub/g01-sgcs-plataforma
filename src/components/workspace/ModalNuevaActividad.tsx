@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { X, CalendarPlus, Loader2, AlertTriangle, User, Layers, Tag } from 'lucide-react';
 import { useSgcsTheme } from '@/components/ThemeProvider';
 import { WorkspaceEcsItem, WorkspaceEtapa } from '@/components/workspace/EntregablesDataGrid';
+import { toDateInputString, validateWithinProjectRange } from '@/lib/date-range';
 
 interface UsuarioOption {
   id: string;
@@ -16,6 +17,8 @@ interface ModalNuevaActividadProps {
   isOpen: boolean;
   onClose: () => void;
   proyectoId: string;
+  proyectoFechaInicio?: string | Date | null;
+  proyectoFechaFin?: string | Date | null;
   etapas: WorkspaceEtapa[];
   elementosConfig: WorkspaceEcsItem[];
   defaultEtapaId?: string;
@@ -26,6 +29,8 @@ export default function ModalNuevaActividad({
   isOpen,
   onClose,
   proyectoId,
+  proyectoFechaInicio,
+  proyectoFechaFin,
   etapas,
   elementosConfig,
   defaultEtapaId,
@@ -49,10 +54,23 @@ export default function ModalNuevaActividad({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  const projMin = toDateInputString(proyectoFechaInicio);
+  const projMax = toDateInputString(proyectoFechaFin);
+
   useEffect(() => {
     if (!isOpen) return;
     setEtapaId(defaultEtapaId || etapas[0]?.id || '');
     setError('');
+    const hoy = new Date().toISOString().split('T')[0];
+    const mas14 = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+    let initStart = hoy;
+    if (projMin && initStart < projMin) initStart = projMin;
+    if (projMax && initStart > projMax) initStart = projMax;
+    let initEnd = mas14;
+    if (initEnd < initStart) initEnd = initStart;
+    if (projMax && initEnd > projMax) initEnd = projMax;
+    setFechaInicio(initStart);
+    setFechaFin(initEnd);
     fetch('/api/auxiliares')
       .then((r) => r.json())
       .then((res) => {
@@ -61,7 +79,7 @@ export default function ModalNuevaActividad({
         }
       })
       .catch(() => {});
-  }, [isOpen, defaultEtapaId, etapas]);
+  }, [isOpen, defaultEtapaId, etapas, projMin, projMax]);
 
   if (!isOpen) return null;
 
@@ -71,8 +89,15 @@ export default function ModalNuevaActividad({
       setError('Ingrese el nombre o título de la tarea.');
       return;
     }
-    if (new Date(fechaFin) < new Date(fechaInicio)) {
-      setError('La fecha de fin no puede ser anterior a la fecha de inicio.');
+    const rangoError = validateWithinProjectRange({
+      start: fechaInicio,
+      end: fechaFin,
+      projectStart: projMin,
+      projectEnd: projMax,
+      entityLabel: 'la actividad',
+    });
+    if (rangoError) {
+      setError(rangoError);
       return;
     }
 
@@ -182,8 +207,16 @@ export default function ModalNuevaActividad({
               <input
                 type="date"
                 required
+                min={projMin || undefined}
+                max={projMax || undefined}
                 value={fechaInicio}
-                onChange={(e) => setFechaInicio(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setFechaInicio(val);
+                  if (fechaFin && val && fechaFin < val) {
+                    setFechaFin(val);
+                  }
+                }}
                 className={`w-full px-3 py-2 rounded-xl border outline-none ${
                   isLight ? 'bg-slate-50 border-slate-200 text-slate-900' : 'bg-[#0F1115] border-white/10 text-white'
                 }`}
@@ -194,6 +227,8 @@ export default function ModalNuevaActividad({
               <input
                 type="date"
                 required
+                min={fechaInicio || projMin || undefined}
+                max={projMax || undefined}
                 value={fechaFin}
                 onChange={(e) => setFechaFin(e.target.value)}
                 className={`w-full px-3 py-2 rounded-xl border outline-none ${
@@ -202,6 +237,11 @@ export default function ModalNuevaActividad({
               />
             </div>
           </div>
+          {(projMin || projMax) && (
+            <p className="text-[11px] text-slate-400">
+              Rango permitido del proyecto: {projMin || '...'} al {projMax || 'Sin límite'}
+            </p>
+          )}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
