@@ -93,6 +93,7 @@ export default function EcsPage() {
   const [descripcion, setDescripcion] = useState('');
   const [ubicacion, setUbicacion] = useState('');
   const [responsableId, setResponsableId] = useState('');
+  const [fechaLimite, setFechaLimite] = useState('');
 
   const generarCodigoSugerido = () => {
     const prefijo = tipo === 'DISENO' ? 'PLN' : tipo === 'CODIGO_FUENTE' ? 'MOD' : tipo === 'BASE_DATOS' ? 'DB' : 'ENT';
@@ -184,6 +185,7 @@ export default function EcsPage() {
           descripcion: descripcion.trim() || undefined,
           ubicacion: finalUbicacion,
           responsable_id: responsableId,
+          fecha_limite: fechaLimite || null,
         }),
       });
 
@@ -927,76 +929,6 @@ export default function EcsPage() {
             )}
 
             <form onSubmit={handleCreateEcs} className="space-y-4">
-              {/* Plantillas Rápidas de Software (SGCS) */}
-              <div className="bg-[#14161E] p-3 rounded-2xl border border-white/10 space-y-2">
-                <span className="text-[11px] font-bold text-slate-300 flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Plantillas Rápidas de Entregables (RUP / SCRUM):</span>
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNombre('Especificación de Requerimientos del Sistema (SRS)');
-                      setTipo('DOCUMENTO');
-                      setDescripcion('Documento formal de requerimientos funcionales, no funcionales y casos de uso conforme a IEEE 830.');
-                      generarCodigoSugerido();
-                    }}
-                    className="text-[11px] font-medium bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 transition"
-                  >
-                    📄 Requerimientos (SRS)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNombre('Documento de Arquitectura de Software (SAD)');
-                      setTipo('DISENO');
-                      setDescripcion('Diagramas de arquitectura en capas, modelo 4+1 y prototipos de interfaz UI/UX.');
-                      generarCodigoSugerido();
-                    }}
-                    className="text-[11px] font-medium bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 transition"
-                  >
-                    🎨 Arquitectura (SAD)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNombre('Módulo de Autenticación y Autorización RBAC');
-                      setTipo('CODIGO_FUENTE');
-                      setDescripcion('Componentes, middleware y endpoints con tokens JWT y control de acceso por roles.');
-                      generarCodigoSugerido();
-                    }}
-                    className="text-[11px] font-medium bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 transition"
-                  >
-                    💻 Módulo Código
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNombre('Esquema Relacional y Migración Inicial DDL');
-                      setTipo('BASE_DATOS');
-                      setDescripcion('Modelo relacional normalizado con integridad referencial, índices y auditoría.');
-                      generarCodigoSugerido();
-                    }}
-                    className="text-[11px] font-medium bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 transition"
-                  >
-                    🗄️ Base de Datos
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setNombre('Matriz de Casos de Prueba Funcionales (QA)');
-                      setTipo('CASO_PRUEBA');
-                      setDescripcion('Casos de prueba unitarios e integración para validar criterios de aceptación.');
-                      generarCodigoSugerido();
-                    }}
-                    className="text-[11px] font-medium bg-white/5 hover:bg-white/15 text-slate-200 hover:text-white px-2.5 py-1 rounded-lg border border-white/10 transition"
-                  >
-                    🧪 Casos de Prueba
-                  </button>
-                </div>
-              </div>
-
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* 1. Nombre del Entregable */}
                 <div className="sm:col-span-2">
@@ -1008,7 +940,7 @@ export default function EcsPage() {
                     required
                     value={nombre}
                     onChange={(e) => setNombre(e.target.value)}
-                    placeholder="Ej. Especificación SRS-CU01, Módulo de Pagos, etc."
+                    placeholder="Ej. Plano estructural, Especificación de requerimientos, Informe técnico..."
                     className="w-full px-3.5 py-2.5 bg-[#14161E] border border-white/10 rounded-xl text-xs sm:text-sm font-semibold text-white placeholder:text-slate-500 focus:border-upt-gold focus:ring-1 focus:ring-upt-gold/30 transition outline-hidden"
                   />
                 </div>
@@ -1029,6 +961,19 @@ export default function EcsPage() {
                       </option>
                     ))}
                   </select>
+                </div>
+
+                {/* Fecha límite de entrega */}
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-slate-200 mb-1">
+                    Fecha límite de entrega <span className="text-slate-400 font-normal">(Opcional)</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={fechaLimite}
+                    onChange={(e) => setFechaLimite(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-[#14161E] border border-white/10 rounded-xl text-xs sm:text-sm font-semibold text-white focus:border-upt-gold focus:ring-1 focus:ring-upt-gold/30 transition outline-hidden"
+                  />
                 </div>
 
                 {/* 3. Tipo de Entregable */}

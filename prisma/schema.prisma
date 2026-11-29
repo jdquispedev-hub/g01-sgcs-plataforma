@@ -196,6 +196,7 @@ model Ecs {
   codigo_caso_uso         String?     @db.VarChar(50)
   etapa_sugerida          FaseMetodologia?
   estado                  EstadoEcs   @default(ACTIVO)
+  fecha_limite            DateTime?
   created_at              DateTime    @default(now())
   updated_at              DateTime    @updatedAt
 

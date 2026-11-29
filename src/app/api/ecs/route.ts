@@ -15,6 +15,7 @@ const ecsSchema = z.object({
   descripcion: z.string().optional(),
   ubicacion: z.string().min(1, 'La ubicación física, enlace o repositorio es requerida'),
   responsable_id: z.string().uuid('ID de responsable inválido'),
+  fecha_limite: z.string().optional().nullable(),
   atributos_personalizados: z.record(z.any()).optional().default({}),
 });
 
@@ -188,6 +189,7 @@ export async function POST(request: NextRequest) {
           descripcion: data.descripcion,
           ubicacion: data.ubicacion.trim(),
           responsable_id: data.responsable_id,
+          fecha_limite: data.fecha_limite ? new Date(data.fecha_limite) : null,
           atributos_personalizados: data.atributos_personalizados,
         },
       });
@@ -207,8 +209,9 @@ export async function POST(request: NextRequest) {
             descripcion: ecsCreado.descripcion || null,
             codigo_caso_uso: 'CU01',
             fecha_inicio: primeraEtapa?.fecha_inicio || new Date(),
-            fecha_fin:
-              primeraEtapa?.fecha_fin || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+            fecha_fin: data.fecha_limite
+              ? new Date(data.fecha_limite)
+              : primeraEtapa?.fecha_fin || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
             responsable_id: data.responsable_id,
             ecs_id: ecsCreado.id,
             estado_asignacion: EstadoAsignacion.PENDIENTE_ACEPTACION,
