@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { toDateInputString } from '@/lib/date-range';
 import {
   CalendarDays,
   Clock,
@@ -61,7 +62,7 @@ export default function AgendarReunionModal({
   const [proyectoId, setProyectoId] = useState(initialProyectoId || '');
   const [convocanteId, setConvocanteId] = useState(currentUserId || '');
   const [tipo, setTipo] = useState<'CLIENTE' | 'EQUIPO_INTERNO' | 'COMITE_CAMBIOS'>('CLIENTE');
-  const [fecha, setFecha] = useState(initialFecha || '2026-11-03');
+  const [fecha, setFecha] = useState(initialFecha || toDateInputString(new Date()));
   const [hora, setHora] = useState('10:00');
   const [titulo, setTitulo] = useState('');
   const [participantes, setParticipantes] = useState('');

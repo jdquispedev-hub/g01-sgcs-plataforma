@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo } from 'react';
 import useSWR from 'swr';
 import { fetcher } from '@/lib/fetcher';
+import { toDateInputString } from '@/lib/date-range';
 import Link from 'next/link';
 import AgendarReunionModal from '@/components/AgendarReunionModal';
 import {
@@ -98,15 +99,15 @@ export default function ReunionesPage() {
   }, [selectedProyectoId]);
   const [vistaModo, setVistaModo] = useState<'CALENDARIO' | 'LISTA'>('CALENDARIO');
 
-  // Control de mes del calendario (Inicia en Noviembre 2026)
-  const [currentDate, setCurrentDate] = useState<Date>(new Date('2026-11-03T12:00:00'));
+  // Control de mes del calendario (inicia en el mes actual)
+  const [currentDate, setCurrentDate] = useState<Date>(() => new Date());
 
   // Detalle de reunión seleccionada en modal/drawer
   const [selectedReunion, setSelectedReunion] = useState<ReunionItem | null>(null);
 
   // Modal nueva reunión
   const [modalOpen, setModalOpen] = useState(false);
-  const [formFecha, setFormFecha] = useState('2026-11-03');
+  const [formFecha, setFormFecha] = useState(() => toDateInputString(new Date()));
 
   // SWR: Caché en memoria (Stale-While-Revalidate) para navegación instantánea (0ms)
   const reunionesUrl = useMemo(() => {
@@ -189,7 +190,7 @@ export default function ReunionesPage() {
   };
 
   const handleToday = () => {
-    setCurrentDate(new Date('2026-11-03T12:00:00'));
+    setCurrentDate(new Date());
   };
 
   const handleOpenDayModal = (dateStr: string) => {
@@ -336,7 +337,7 @@ export default function ReunionesPage() {
 
             <button
               onClick={() => {
-                setFormFecha('2026-11-03');
+                setFormFecha(toDateInputString(new Date()));
                 setModalOpen(true);
               }}
               className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 text-slate-950 font-bold text-xs sm:text-sm shadow-xs transition flex items-center gap-1.5 shrink-0 active:scale-95"
@@ -522,7 +523,7 @@ export default function ReunionesPage() {
                     const dayMeetings = displayedReuniones.filter(
                       (r) => r.fecha.split('T')[0] === dayItem.dateStr
                     );
-                    const isToday = dayItem.dateStr === '2026-11-03';
+                    const isToday = dayItem.dateStr === toDateInputString(new Date());
 
                     return (
                       <div
@@ -902,7 +903,7 @@ export default function ReunionesPage() {
           mutateReuniones();
         }}
         initialProyectoId={proyectoFiltro || (proyectos[0]?.id ?? '')}
-        initialFecha={formFecha || '2026-11-03'}
+        initialFecha={formFecha || toDateInputString(new Date())}
         proyectos={proyectos}
         usuarios={usuarios}
       />

@@ -11,7 +11,12 @@ import {
   X,
   ArrowRight,
   Loader2,
+  Clock,
+  CheckSquare,
+  FileCheck2,
+  GitPullRequest,
 } from 'lucide-react';
+import { toDateInputString } from '@/lib/date-range';
 import GuiaFlujoModal from '@/components/GuiaFlujoModal';
 import AgendarReunionModal from '@/components/AgendarReunionModal';
 import AppShell from '@/components/AppShell';
@@ -73,6 +78,11 @@ function DashboardContent({ user }: { user: UserData | null }) {
   const [versionesPendientes, setVersionesPendientes] = useState<number>(0);
   const [lineasVigentes, setLineasVigentes] = useState<number>(0);
   const [rfcPendientes, setRfcPendientes] = useState<number>(0);
+  const [entregablesUrgentes, setEntregablesUrgentes] = useState<{ vencidos: number; porVencer: number }>({
+    vencidos: 0,
+    porVencer: 0,
+  });
+  const [asignacionesPendientes, setAsignacionesPendientes] = useState<number>(0);
   const [bloqueosActivos, setBloqueosActivos] = useState<BloqueoActivo[]>([]);
 
   const [usuarios, setUsuarios] = useState<UsuarioItem[]>([]);
@@ -92,14 +102,36 @@ function DashboardContent({ user }: { user: UserData | null }) {
     if (dataEcs?.success && Array.isArray(dataEcs.data)) {
       setTotalEcs(dataEcs.data.length);
       let pendientes = 0;
+      let vencidos = 0;
+      let porVencer = 0;
+      let porAceptar = 0;
+
+      const hoy = toDateInputString(new Date());
+      const en3Dias = toDateInputString(new Date(Date.now() + 3 * 24 * 60 * 60 * 1000));
+
       dataEcs.data.forEach((ecs: any) => {
+        const ultimaVersion = Array.isArray(ecs.versiones) ? ecs.versiones[0] : null;
         if (Array.isArray(ecs.versiones)) {
           ecs.versiones.forEach((v: any) => {
             if (v.estado === 'PENDIENTE') pendientes++;
           });
         }
+        if (ecs.fecha_limite && ultimaVersion?.estado !== 'APROBADA') {
+          const fl = toDateInputString(ecs.fecha_limite);
+          if (fl && fl < hoy) vencidos++;
+          else if (fl && fl <= en3Dias) porVencer++;
+        }
+        if (Array.isArray(ecs.actividades_cronograma)) {
+          const tienePendiente = ecs.actividades_cronograma.some(
+            (a: any) => a.estado_asignacion === 'PENDIENTE_ACEPTACION'
+          );
+          if (tienePendiente) porAceptar++;
+        }
       });
+
       setVersionesPendientes(pendientes);
+      setEntregablesUrgentes({ vencidos, porVencer });
+      setAsignacionesPendientes(porAceptar);
     }
   }, [dataEcs]);
 
@@ -175,6 +207,104 @@ function DashboardContent({ user }: { user: UserData | null }) {
           </div>
         )}
 
+        {/* Tarjetas de Alertas Accionables por Rol */}
+        {(() => {
+          const esRevisor = ['SUPERADMIN', 'ADMINISTRADOR', 'APROBADOR'].includes(user?.rol || '');
+          const totalUrgentes = entregablesUrgentes.vencidos + entregablesUrgentes.porVencer;
+          const hayAlertas =
+            asignacionesPendientes > 0 ||
+            totalUrgentes > 0 ||
+            (esRevisor && (versionesPendientes > 0 || rfcPendientes > 0));
+
+          if (isInitialLoading || !hayAlertas) return null;
+
+          return (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {asignacionesPendientes > 0 && (
+                <Link
+                  href="/cronograma"
+                  className="p-3 rounded-xl bg-sky-500/10 border border-sky-500/25 hover:border-sky-400/50 transition flex items-center justify-between gap-2 group"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <CheckSquare className="w-4 h-4 text-sky-400 shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-white truncate">
+                        {asignacionesPendientes} asignación(es) por aceptar
+                      </p>
+                      <p className="text-[11px] text-sky-300/80 truncate">Ir a Cronograma / Bandeja</p>
+                    </div>
+                  </div>
+                  <ArrowRight className="w-3.5 h-3.5 text-sky-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                </Link>
+              )}
+
+              {totalUrgentes > 0 && (
+                <Link
+                  href="/ecs"
+                  className={`p-3 rounded-xl border transition flex items-center justify-between gap-2 group ${
+                    entregablesUrgentes.vencidos > 0
+                      ? 'bg-rose-500/10 border-rose-500/30 hover:border-rose-400/60'
+                      : 'bg-amber-500/10 border-amber-500/25 hover:border-amber-400/50'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Clock
+                      className={`w-4 h-4 shrink-0 ${
+                        entregablesUrgentes.vencidos > 0 ? 'text-rose-400' : 'text-amber-400'
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-white truncate">
+                        {entregablesUrgentes.vencidos > 0
+                          ? `${entregablesUrgentes.vencidos} entregable(s) vencido(s)`
+                          : `${entregablesUrgentes.porVencer} por vencer (≤3 días)`}
+                      </p>
+                      <p className="text-[11px] text-slate-300/80 truncate">Revisar fechas en ECS</p>
+                    </div>
+                  </div>
+                  <ArrowRight className="w-3.5 h-3.5 text-slate-300 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                </Link>
+              )}
+
+              {esRevisor && versionesPendientes > 0 && (
+                <Link
+                  href="/aprobaciones"
+                  className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 hover:border-amber-400/50 transition flex items-center justify-between gap-2 group"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <FileCheck2 className="w-4 h-4 text-amber-400 shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-white truncate">
+                        {versionesPendientes} versión(es) por aprobar
+                      </p>
+                      <p className="text-[11px] text-amber-300/80 truncate">Ir a Aprobaciones</p>
+                    </div>
+                  </div>
+                  <ArrowRight className="w-3.5 h-3.5 text-amber-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                </Link>
+              )}
+
+              {esRevisor && rfcPendientes > 0 && (
+                <Link
+                  href="/cambios"
+                  className="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/25 hover:border-indigo-400/50 transition flex items-center justify-between gap-2 group"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <GitPullRequest className="w-4 h-4 text-indigo-400 shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-white truncate">
+                        {rfcPendientes} RFC(s) por dictaminar
+                      </p>
+                      <p className="text-[11px] text-indigo-300/80 truncate">Ir a Cambios (RFC)</p>
+                    </div>
+                  </div>
+                  <ArrowRight className="w-3.5 h-3.5 text-indigo-400 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+                </Link>
+              )}
+            </div>
+          );
+        })()}
+
         {/* Router Visual por Metodología (RUP / SCRUM) */}
         {isInitialLoading ? (
           <div className="py-16 flex items-center justify-center gap-2 text-xs text-slate-400">
@@ -210,7 +340,7 @@ function DashboardContent({ user }: { user: UserData | null }) {
           mutateAux();
         }}
         initialProyectoId={selectedProyectoId}
-        initialFecha="2026-11-03"
+        initialFecha={toDateInputString(new Date())}
         proyectos={proyectos}
         usuarios={usuarios}
         currentUserId={user?.userId}
