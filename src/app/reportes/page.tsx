@@ -199,7 +199,7 @@ export default function ReportesPage() {
               className="px-3.5 py-2 bg-[#14161E] border border-white/10 rounded-xl text-xs sm:text-sm font-semibold text-white focus:outline-none focus:border-amber-400/50 transition cursor-pointer"
             >
               <option value="CONSOLIDADO" className="bg-[#1A1D25]">Informe Consolidado Integral (CSA)</option>
-              <option value="TRAZABILIDAD_CU" className="bg-[#1A1D25]">⭐ Informe Detallado: Trazabilidad Caso de Uso (CU01 - 4 Pts)</option>
+              <option value="TRAZABILIDAD_CU" className="bg-[#1A1D25]">Informe Detallado: Trazabilidad por Entregable / Caso</option>
               <option value="INVENTARIO_ECS" className="bg-[#1A1D25]">Catálogo e Inventario de Artefactos</option>
               <option value="LINEAS_BASE" className="bg-[#1A1D25]">Historial de Líneas Base y Congelamientos</option>
               <option value="BALANCE_CAMBIOS" className="bg-[#1A1D25]">Balance de Solicitudes de Cambio (RFC)</option>

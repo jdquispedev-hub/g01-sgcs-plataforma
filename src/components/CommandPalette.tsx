@@ -192,7 +192,7 @@ export default function CommandPalette({ open, onOpenChange, user }: CommandPale
               <CommandItem
                 isLight={isLight}
                 icon={FileSpreadsheet}
-                label="Informe por Caso de Uso (CU01)"
+                label="Informe Detallado de Trazabilidad"
                 onSelect={() => runAndClose(() => router.push('/reportes/caso-uso'))}
               />
               {isApproverOrAdmin && (

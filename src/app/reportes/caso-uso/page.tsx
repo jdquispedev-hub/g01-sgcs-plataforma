@@ -28,7 +28,7 @@ export default function ReporteCasoUsoPage() {
                 Informe Detallado de Trazabilidad
               </h1>
               <p className="text-xs text-slate-400 truncate">
-                Rúbrica SGCS (4 Puntos): Caso de Uso CU01 → Requisitos (SRS) → Arquitectura (SAD) → Código / BD
+                Cadena completa de trazabilidad: Requerimiento / Código → Entregables → Versiones → Líneas Base
               </p>
             </div>
           </div>

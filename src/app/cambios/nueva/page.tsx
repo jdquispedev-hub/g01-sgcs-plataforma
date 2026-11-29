@@ -416,10 +416,10 @@ export default function NuevaRfcPage() {
               <div className="flex items-center gap-2 flex-wrap text-xs">
                 <span className="text-slate-400 text-[11px]">Sugerencias:</span>
                 {[
-                  'RF-01: Autenticación y Tokens JWT',
-                  'RF-02: Gestión de Entregables RUP/SCRUM',
-                  'RF-03: Handshake Aceptar/Rechazar Actividad',
-                  'RF-04: Reporte Matriz Trazabilidad CU01',
+                  'RF-01: Control de Acceso y Sesiones',
+                  'RF-02: Gestión de Entregables y Versiones',
+                  'RF-03: Aceptación y Seguimiento de Tareas',
+                  'RF-04: Actualización de Alcance y Trazabilidad',
                 ].map((sug) => (
                   <button
                     key={sug}
