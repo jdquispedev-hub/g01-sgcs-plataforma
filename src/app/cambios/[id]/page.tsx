@@ -204,7 +204,7 @@ export default function DetalleRfcPage() {
   // Manejador Emitir Dictamen Formal (RF-14: APROBADA / RECHAZADA)
   const handleEmitirDictamen = async (estado: 'APROBADA' | 'RECHAZADA') => {
     if (!justificacionResolucion.trim() || justificacionResolucion.trim().length < 5) {
-      setErrorMsg('Debe ingresar una justificación detallada para el dictamen formal');
+      setErrorMsg('Debe ingresar una justificación detallada (mínimo 5 caracteres) para el dictamen formal');
       return;
     }
 
@@ -216,8 +216,8 @@ export default function DetalleRfcPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          estado,
-          resolucion_justificacion: justificacionResolucion.trim(),
+          decision: estado,
+          justificacion: justificacionResolucion.trim(),
         }),
       });
 
@@ -314,7 +314,7 @@ export default function DetalleRfcPage() {
   return (
     <AppShell>
       {/* Sub-header contextual Nivel 3 */}
-      <div className="bg-[#16181D] border-b border-white/10 sticky top-14 z-30">
+      <div className="bg-[#16181D] border-b border-white/10">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <Link
@@ -730,6 +730,13 @@ export default function DetalleRfcPage() {
                   className="w-full px-4 py-2 bg-[#14161E] border border-white/10 rounded-xl text-xs font-medium text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-400/50 transition"
                 />
               </div>
+
+              {errorMsg && (
+                <div className="p-3.5 rounded-xl bg-rose-500/20 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center justify-end gap-3 pt-2">
                 <button
