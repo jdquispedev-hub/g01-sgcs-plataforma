@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
+import { getEcsControlConfiguracion } from '@/lib/baseline-lock';
 
 const versionSchema = z.object({
   numero_version: z.string().min(1, 'El número de versión es requerido').max(30),
@@ -46,6 +47,17 @@ export async function POST(
 
     if (!ecs) {
       return NextResponse.json({ success: false, message: 'ECS no encontrado' }, { status: 404 });
+    }
+
+    const controlConfig = await getEcsControlConfiguracion(params.id);
+    if (controlConfig.bloqueado_para_cambios) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Entregable congelado en la Línea Base vigente (${controlConfig.linea_base_vigente?.codigo}). Debes tener una Solicitud de Cambio (RFC) en estado APROBADA para registrar una nueva versión.`,
+        },
+        { status: 403 }
+      );
     }
 
     const { numero_version, descripcion, archivo_url } = validation.data;

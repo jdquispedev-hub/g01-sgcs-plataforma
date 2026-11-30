@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { TipoEcs } from '@prisma/client';
 import { validateWithinProjectRange } from '@/lib/date-range';
+import { getEcsControlConfiguracion } from '@/lib/baseline-lock';
 
 const ecsUpdateSchema = z.object({
   nombre: z.string().min(3).max(200).optional(),
@@ -50,7 +51,15 @@ export async function GET(
       return NextResponse.json({ success: false, message: 'ECS no encontrado' }, { status: 404 });
     }
 
-    return NextResponse.json({ success: true, data: ecs });
+    const controlConfiguracion = await getEcsControlConfiguracion(ecs.id);
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        ...ecs,
+        control_configuracion: controlConfiguracion,
+      },
+    });
   } catch (error) {
     console.error('Error al obtener ECS:', error);
     return NextResponse.json({ success: false, message: 'Error interno del servidor' }, { status: 500 });
@@ -96,6 +105,17 @@ export async function PUT(
 
     if (!ecsExistente) {
       return NextResponse.json({ success: false, message: 'ECS no encontrado' }, { status: 404 });
+    }
+
+    const controlConfig = await getEcsControlConfiguracion(params.id);
+    if (controlConfig.bloqueado_para_cambios) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Entregable congelado en la Línea Base vigente (${controlConfig.linea_base_vigente?.codigo}). Para modificar sus datos, primero debe aprobarse una Solicitud de Cambio (RFC).`,
+        },
+        { status: 403 }
+      );
     }
 
     const data = validation.data;
