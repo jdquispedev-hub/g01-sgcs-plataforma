@@ -43,13 +43,12 @@ interface UsuarioColaborador {
 }
 
 const CARGOS_SUGERIDOS: string[] = [
-  'Líder de Proyecto / Scrum Master',
-  'Tech Lead / Arquitecto de Software',
-  'Analista de Requisitos',
-  'Backend Engineer',
-  'Frontend Engineer',
-  'QA Automation / Tester',
-  'Diseñador UI/UX',
+  'Director / Jefe de Proyecto',
+  'Especialista / Supervisor Técnico',
+  'Analista / Coordinador',
+  'Control de Calidad',
+  'Responsable Operativo',
+  'Asistente / Ejecutor',
 ];
 
 export default function UsuariosPage() {
@@ -66,6 +65,8 @@ export default function UsuariosPage() {
   const [cargo, setCargo] = useState('');
   const [rol, setRol] = useState<'ADMINISTRADOR' | 'APROBADOR' | 'SOLICITANTE'>('SOLICITANTE');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [modalError, setModalError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -113,9 +114,21 @@ export default function UsuariosPage() {
 
   const handleCrearUsuario = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitting(true);
     setErrorMsg(null);
+    setModalError(null);
     setSuccessMsg(null);
+
+    if (password.length < 6) {
+      setModalError('La contraseña inicial debe tener al menos 6 caracteres.');
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setModalError('Las contraseñas no coinciden. Verifica ambos campos.');
+      return;
+    }
+
+    setSubmitting(true);
 
     try {
       const res = await fetch('/api/usuarios', {
@@ -132,7 +145,7 @@ export default function UsuariosPage() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        setErrorMsg(data.message || 'Error al crear usuario');
+        setModalError(data.message || 'Error al crear usuario');
         setSubmitting(false);
         return;
       }
@@ -142,11 +155,12 @@ export default function UsuariosPage() {
       setEmail('');
       setCargo('');
       setPassword('');
+      setConfirmPassword('');
       setRol('SOLICITANTE');
       setModalOpen(false);
       loadUsuarios();
     } catch {
-      setErrorMsg('Error de red al registrar colaborador');
+      setModalError('Error de red al registrar colaborador');
     } finally {
       setSubmitting(false);
     }
@@ -448,16 +462,30 @@ export default function UsuariosPage() {
                   <Users className="w-5 h-5 text-sky-400" />
                 </div>
                 <div>
-                  <h3 className="font-black text-base text-white leading-tight">Dar de Alta Colaborador</h3>
-                  <p className="text-[11px] text-slate-400">Asigna profesión, rol operativo y credenciales de acceso</p>
+                  <h3 className="font-black text-base text-white leading-tight">Registrar Nuevo Colaborador</h3>
+                  <p className="text-[11px] text-slate-400">Asigna especialidad, rol operativo y credenciales de acceso</p>
                 </div>
               </div>
-              <button onClick={() => setModalOpen(false)} className="p-1 rounded-xl hover:bg-white/10 text-slate-400 hover:text-white">
+              <button
+                type="button"
+                onClick={() => {
+                  setModalOpen(false);
+                  setModalError(null);
+                  setConfirmPassword('');
+                }}
+                className="p-1 rounded-xl hover:bg-white/10 text-slate-400 hover:text-white"
+              >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             <form onSubmit={handleCrearUsuario} className="space-y-3.5 text-xs">
+              {modalError && (
+                <div className="bg-rose-500/15 border border-rose-500/30 text-rose-200 px-3.5 py-2.5 rounded-2xl flex items-center gap-2 font-bold">
+                  <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
+                  <span>{modalError}</span>
+                </div>
+              )}
               <div>
                 <label className="block font-black text-slate-300 mb-1">Nombre Completo <span className="text-rose-400">*</span></label>
                 <input
@@ -497,7 +525,7 @@ export default function UsuariosPage() {
                   type="text"
                   value={cargo}
                   onChange={(e) => setCargo(e.target.value)}
-                  placeholder="Ej. Tech Lead / Arquitecto / Desarrollador"
+                  placeholder="Ej. Jefe de Proyecto / Especialista Técnico / Analista"
                   className="w-full px-3.5 py-2 bg-[#1A1D25] border border-white/10 rounded-xl font-bold text-white placeholder:text-slate-500 focus:border-purple-400 transition"
                 />
                 
@@ -535,31 +563,67 @@ export default function UsuariosPage() {
                   onChange={(e: any) => setRol(e.target.value)}
                   className="w-full px-3.5 py-2.5 bg-[#14161E] border border-white/10 rounded-2xl font-bold text-white focus:border-sky-400 transition"
                 >
-                  <option value="SOLICITANTE" className="bg-[#1A1D25] text-white">SOLICITANTE • Técnicos de campo, asistentes, redactores de entregables</option>
-                  <option value="APROBADOR" className="bg-[#1A1D25] text-white">APROBADOR • Residentes, arquitectos líderes con firma de aprobación y RFCs</option>
-                  <option value="ADMINISTRADOR" className="bg-[#1A1D25] text-white">ADMINISTRADOR • Gestión directiva y control de configuración</option>
+                  <option value="SOLICITANTE" className="bg-[#1A1D25] text-white">SOLICITANTE • Ejecuta entregables, registra bitácora y emite RFCs</option>
+                  <option value="APROBADOR" className="bg-[#1A1D25] text-white">APROBADOR • Revisa, aprueba entregables, congela Líneas Base y resuelve RFCs</option>
+                  <option value="ADMINISTRADOR" className="bg-[#1A1D25] text-white">ADMINISTRADOR • Control total: gestiona equipo, proyectos y configuración</option>
                 </select>
               </div>
 
-              <div>
-                <label className="block font-black text-slate-300 mb-1">Contraseña Inicial <span className="text-rose-400">*</span></label>
-                <input
-                  required
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Mínimo 6 caracteres"
-                  className="w-full px-3.5 py-2.5 bg-[#14161E] border border-white/10 rounded-2xl font-bold text-white placeholder:text-slate-500 focus:border-sky-400 transition"
-                />
-                <span className="text-[10px] text-slate-500 mt-1 block">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-black text-slate-300 mb-1">Contraseña Inicial <span className="text-rose-400">*</span></label>
+                  <input
+                    required
+                    type="password"
+                    minLength={6}
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (modalError) setModalError(null);
+                    }}
+                    placeholder="Mínimo 6 caracteres"
+                    className="w-full px-3.5 py-2.5 bg-[#14161E] border border-white/10 rounded-2xl font-bold text-white placeholder:text-slate-500 focus:border-sky-400 transition"
+                  />
+                </div>
+                <div>
+                  <label className="block font-black text-slate-300 mb-1">Confirmar Contraseña <span className="text-rose-400">*</span></label>
+                  <input
+                    required
+                    type="password"
+                    minLength={6}
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      if (modalError) setModalError(null);
+                    }}
+                    placeholder="Repite la contraseña"
+                    className={`w-full px-3.5 py-2.5 bg-[#14161E] border rounded-2xl font-bold text-white placeholder:text-slate-500 transition ${
+                      confirmPassword && password !== confirmPassword
+                        ? 'border-rose-500/70 focus:border-rose-400'
+                        : 'border-white/10 focus:border-sky-400'
+                    }`}
+                  />
+                </div>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10px] text-slate-500">
                   Protegida con hash criptográfico bcrypt (RNF-01).
                 </span>
+                {confirmPassword && password !== confirmPassword && (
+                  <span className="text-[10px] font-bold text-rose-400">
+                    Las contraseñas no coinciden
+                  </span>
+                )}
               </div>
 
               <div className="pt-3 border-t border-white/10 flex justify-end gap-2">
                 <button
                   type="button"
-                  onClick={() => setModalOpen(false)}
+                  onClick={() => {
+                    setModalOpen(false);
+                    setModalError(null);
+                    setConfirmPassword('');
+                  }}
                   className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 font-bold"
                 >
                   Cancelar
