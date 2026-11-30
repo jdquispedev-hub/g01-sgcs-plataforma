@@ -271,7 +271,7 @@ export default function BitacoraPage() {
           <div className="bg-[#1A1D25] rounded-2xl border border-white/10 p-12 text-center shadow-md">
             <Activity className="w-10 h-10 text-slate-500 mx-auto mb-2" />
             <h3 className="font-bold text-white text-base">No hay reportes de bitácora registrados</h3>
-            <p className="text-xs text-slate-400 mt-1">Usa el botón "Reportar Jornada" para registrar el primer parte diario.</p>
+            <p className="text-xs text-slate-400 mt-1">Usa el botón &quot;Reportar Jornada&quot; para registrar el primer parte diario.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">

@@ -35,7 +35,7 @@ export default function AccesoRestringido({
             Acceso Restringido (403)
           </h2>
           <p className="text-xs font-semibold text-slate-300">
-            El módulo <strong className="text-amber-300">"{modulo}"</strong> requiere privilegios de {rolRequerido}.
+            El módulo <strong className="text-amber-300">&quot;{modulo}&quot;</strong> requiere privilegios de {rolRequerido}.
           </p>
         </div>
 
