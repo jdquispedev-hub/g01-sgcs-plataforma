@@ -25,7 +25,9 @@ import {
   AlertCircle,
   Loader2,
   Check,
-  X
+  X,
+  Lock,
+  GitPullRequest
 } from 'lucide-react';
 
 interface VersionItem {
@@ -57,6 +59,12 @@ interface EcsDetail {
   };
   responsable: { id: string; nombre_completo: string; email: string };
   versiones: VersionItem[];
+  control_configuracion?: {
+    congelado: boolean;
+    linea_base_vigente: { id: string; codigo: string; nombre: string } | null;
+    rfc_aprobado: { id: string; codigo: string; descripcion: string } | null;
+    bloqueado_para_cambios: boolean;
+  };
 }
 
 export default function EcsDetailPage({ params }: { params: { id: string } }) {
@@ -252,6 +260,8 @@ export default function EcsDetailPage({ params }: { params: { id: string } }) {
 
   const canApprove = ['SUPERADMIN', 'ADMINISTRADOR', 'APROBADOR'].includes(currentUserRole);
   const terminologia = getTerminologia(rubro);
+  const controlConfig = ecs?.control_configuracion;
+  const isFrozenBlocked = Boolean(controlConfig?.bloqueado_para_cambios);
 
   if (loading) {
     return (
@@ -314,22 +324,53 @@ export default function EcsDetailPage({ params }: { params: { id: string } }) {
 
           <div className="flex items-center gap-2 shrink-0">
             <button
+              disabled={isFrozenBlocked}
               onClick={() => {
+                if (isFrozenBlocked) return;
                 setEditError(null);
                 setEditFechaLimite(toDateInputString(ecs.fecha_limite));
                 setModalEditOpen(true);
               }}
-              className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 font-semibold text-xs transition flex items-center gap-1.5 border border-white/10"
+              title={
+                isFrozenBlocked
+                  ? `Congelado en Línea Base ${controlConfig?.linea_base_vigente?.codigo}. Requiere un RFC aprobado.`
+                  : 'Editar datos del entregable'
+              }
+              className={`px-3 py-1.5 rounded-xl font-semibold text-xs transition flex items-center gap-1.5 border ${
+                isFrozenBlocked
+                  ? 'bg-white/5 text-slate-500 border-white/5 cursor-not-allowed opacity-60'
+                  : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
+              }`}
             >
-              <Edit3 className="w-3.5 h-3.5 text-amber-400" />
+              {isFrozenBlocked ? (
+                <Lock className="w-3.5 h-3.5 text-slate-500" />
+              ) : (
+                <Edit3 className="w-3.5 h-3.5 text-amber-400" />
+              )}
               <span>Editar Datos</span>
             </button>
             <button
-              onClick={() => setModalVersionOpen(true)}
-              className="px-4 py-1.5 rounded-xl bg-gradient-to-r from-upt-gold to-amber-400 hover:brightness-110 text-slate-950 font-bold text-xs shadow-md transition flex items-center gap-1.5 active:scale-95"
+              disabled={isFrozenBlocked}
+              onClick={() => {
+                if (!isFrozenBlocked) setModalVersionOpen(true);
+              }}
+              title={
+                isFrozenBlocked
+                  ? `Congelado en Línea Base ${controlConfig?.linea_base_vigente?.codigo}. Requiere un RFC aprobado.`
+                  : 'Registrar nueva versión'
+              }
+              className={`px-4 py-1.5 rounded-xl font-bold text-xs shadow-md transition flex items-center gap-1.5 ${
+                isFrozenBlocked
+                  ? 'bg-white/10 text-slate-400 border border-white/10 cursor-not-allowed'
+                  : 'bg-gradient-to-r from-upt-gold to-amber-400 hover:brightness-110 text-slate-950 active:scale-95'
+              }`}
             >
-              <Plus className="w-4 h-4 text-slate-950 stroke-[3]" />
-              <span>Nueva Versión</span>
+              {isFrozenBlocked ? (
+                <Lock className="w-3.5 h-3.5 text-amber-400" />
+              ) : (
+                <Plus className="w-4 h-4 text-slate-950 stroke-[3]" />
+              )}
+              <span>{isFrozenBlocked ? 'Congelado (RFC requerido)' : 'Nueva Versión'}</span>
             </button>
           </div>
         </div>
@@ -337,6 +378,47 @@ export default function EcsDetailPage({ params }: { params: { id: string } }) {
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1 w-full space-y-6">
+        {controlConfig?.congelado && isFrozenBlocked && (
+          <div className="bg-amber-500/10 border border-amber-500/30 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 border border-amber-500/30">
+                <Lock className="w-4 h-4" />
+              </div>
+              <div className="space-y-0.5">
+                <p className="text-xs sm:text-sm font-black text-amber-200">
+                  Entregable Congelado en Línea Base ({controlConfig.linea_base_vigente?.codigo})
+                </p>
+                <p className="text-[11px] sm:text-xs text-slate-300">
+                  Forma parte de la línea base vigente <strong>{controlConfig.linea_base_vigente?.nombre}</strong>. Para editar datos o subir una nueva versión, primero debe emitirse y aprobarse una Solicitud de Cambio (RFC).
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/cambios/nueva"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-xs transition shrink-0"
+            >
+              <GitPullRequest className="w-3.5 h-3.5" />
+              <span>Solicitar Cambio (RFC)</span>
+            </Link>
+          </div>
+        )}
+
+        {controlConfig?.congelado && !isFrozenBlocked && controlConfig.rfc_aprobado && (
+          <div className="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-4 sm:p-5 flex items-start gap-3">
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/30">
+              <GitPullRequest className="w-4 h-4" />
+            </div>
+            <div className="space-y-0.5">
+              <p className="text-xs sm:text-sm font-black text-emerald-200">
+                Cambio Autorizado por {controlConfig.rfc_aprobado.codigo}
+              </p>
+              <p className="text-[11px] sm:text-xs text-slate-300">
+                Aunque este entregable pertenece a la Línea Base <strong>{controlConfig.linea_base_vigente?.codigo}</strong>, cuenta con un RFC aprobado pendiente de implementación. Ya puedes registrar la nueva versión autorizada.
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Ficha Resumen del ECS */}
         <div className="bg-[#1A1D25] rounded-2xl p-6 border border-white/10 shadow-md">
           <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
@@ -457,80 +539,126 @@ export default function EcsDetailPage({ params }: { params: { id: string } }) {
               </button>
             </div>
           ) : (
-            <div className="space-y-3">
-              {ecs.versiones.map((v) => (
-                <div
-                  key={v.id}
-                  className="bg-[#1A1D25] rounded-2xl p-5 border border-white/10 hover:border-white/20 shadow-md transition flex flex-col md:flex-row justify-between gap-4 items-start md:items-center"
-                >
-                  <div className="space-y-2 flex-1">
-                    <div className="flex items-center gap-3 flex-wrap">
-                      <span className="font-mono text-xs sm:text-sm font-bold text-amber-300 bg-amber-500/10 px-2.5 py-1 rounded-xl border border-amber-500/20">
-                        v{v.numero_version}
-                      </span>
-                      {v.estado === 'APROBADA' && (
-                        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Aprobada Formalmente
+            <div className="space-y-3.5">
+              {ecs.versiones.map((v, idx) => {
+                const versionLabel = /^v/i.test(v.numero_version)
+                  ? v.numero_version
+                  : `v${v.numero_version}`;
+                const esUrlExterna = Boolean(v.archivo_url && /^https?:\/\//i.test(v.archivo_url));
+
+                return (
+                  <div
+                    key={v.id}
+                    className={`bg-[#1A1D25] rounded-2xl p-5 sm:p-6 border shadow-md transition space-y-4 ${
+                      idx === 0
+                        ? 'border-amber-500/30 hover:border-amber-500/50'
+                        : 'border-white/10 hover:border-white/20'
+                    }`}
+                  >
+                    {/* Cabecera de la versión */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="flex items-center gap-2.5 flex-wrap">
+                        <span className="font-mono text-sm font-black text-amber-300 bg-amber-500/15 px-3 py-1 rounded-xl border border-amber-500/30">
+                          {versionLabel}
                         </span>
-                      )}
-                      {v.estado === 'RECHAZADA' && (
-                        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">
-                          <XCircle className="w-3.5 h-3.5 text-rose-400" /> Rechazada
-                        </span>
-                      )}
-                      {v.estado === 'PENDIENTE' && (
-                        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                          <Clock className="w-3.5 h-3.5 text-amber-400" /> Pendiente de Aprobación
-                        </span>
-                      )}
+                        {idx === 0 && (
+                          <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-white/10 text-slate-300 border border-white/10">
+                            Última versión
+                          </span>
+                        )}
+                        {v.estado === 'APROBADA' && (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> Aprobada Formalmente
+                          </span>
+                        )}
+                        {v.estado === 'RECHAZADA' && (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30">
+                            <XCircle className="w-3.5 h-3.5 text-rose-400" /> Rechazada
+                          </span>
+                        )}
+                        {v.estado === 'PENDIENTE' && (
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                            <Clock className="w-3.5 h-3.5 text-amber-400" /> Pendiente de Aprobación
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Acciones a la derecha */}
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {v.archivo_url && (
+                          esUrlExterna ? (
+                            <a
+                              href={v.archivo_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 font-bold text-xs border border-amber-500/30 transition inline-flex items-center gap-1.5"
+                            >
+                              <FileText className="w-3.5 h-3.5" />
+                              <span>Abrir Entregable</span>
+                              <ExternalLink className="w-3 h-3 opacity-80" />
+                            </a>
+                          ) : (
+                            <span
+                              title={v.archivo_url}
+                              className="px-3 py-1.5 rounded-xl bg-white/5 text-slate-300 font-mono text-[11px] border border-white/10 inline-flex items-center gap-1.5 max-w-[240px] truncate"
+                            >
+                              <FileText className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                              <span className="truncate">{v.archivo_url}</span>
+                            </span>
+                          )
+                        )}
+
+                        {canApprove && v.estado === 'PENDIENTE' && (
+                          <>
+                            <button
+                              onClick={() => handleDictaminarVersion(v.id, 'APROBAR')}
+                              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md transition flex items-center gap-1"
+                            >
+                              <Check className="w-3.5 h-3.5" /> Aprobar
+                            </button>
+                            <button
+                              onClick={() => handleDictaminarVersion(v.id, 'RECHAZAR')}
+                              className="px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-bold text-xs border border-rose-500/40 transition flex items-center gap-1"
+                            >
+                              <X className="w-3.5 h-3.5" /> Rechazar
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
 
-                    <p className="text-xs sm:text-sm text-slate-200 leading-relaxed font-medium">{v.descripcion}</p>
+                    {/* Descripción del cambio */}
+                    <div className="bg-[#14161E] rounded-xl px-4 py-3 border border-white/5">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                        Detalle de la Entrega / Cambio
+                      </p>
+                      <p className="text-xs sm:text-sm text-slate-100 leading-relaxed font-medium">
+                        {v.descripcion}
+                      </p>
+                    </div>
 
-                    <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400">
-                      <span className="flex items-center gap-1">
-                        <User className="w-3.5 h-3.5 text-slate-500" /> Autor: {v.autor.nombre_completo}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Calendar className="w-3.5 h-3.5 text-slate-500" /> Fecha: {new Date(v.created_at).toLocaleDateString('es-PE')}
-                      </span>
-                      {v.aprobador && (
-                        <span className="flex items-center gap-1 text-emerald-400 font-semibold">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> Dictaminado por: {v.aprobador.nombre_completo}
+                    {/* Metadatos en pie de tarjeta */}
+                    <div className="pt-2 border-t border-white/5 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+                      <div className="flex flex-wrap items-center gap-4">
+                        <span className="flex items-center gap-1.5">
+                          <User className="w-3.5 h-3.5 text-slate-500" />
+                          <span>Autor: <strong className="text-slate-200 font-semibold">{v.autor.nombre_completo}</strong></span>
                         </span>
-                      )}
-                      {v.archivo_url && (
-                        <a
-                          href={v.archivo_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center gap-1 text-amber-400 hover:underline font-semibold"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" /> Ver Archivo/Commit
-                        </a>
+                        <span className="flex items-center gap-1.5">
+                          <Calendar className="w-3.5 h-3.5 text-slate-500" />
+                          <span>{new Date(v.created_at).toLocaleDateString('es-PE')}</span>
+                        </span>
+                      </div>
+                      {v.aprobador && (
+                        <span className="flex items-center gap-1.5 text-emerald-400 font-semibold">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>Dictaminado por: {v.aprobador.nombre_completo}</span>
+                        </span>
                       )}
                     </div>
                   </div>
-
-                  {/* Botones de Dictamen para Rol APROBADOR (RF-08, RNF-02) */}
-                  {canApprove && v.estado === 'PENDIENTE' && (
-                    <div className="flex items-center gap-2 self-end md:self-center shrink-0">
-                      <button
-                        onClick={() => handleDictaminarVersion(v.id, 'APROBAR')}
-                        className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs shadow-md transition flex items-center gap-1"
-                      >
-                        <Check className="w-3.5 h-3.5" /> Aprobar
-                      </button>
-                      <button
-                        onClick={() => handleDictaminarVersion(v.id, 'RECHAZAR')}
-                        className="px-3.5 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-bold text-xs border border-rose-500/40 transition flex items-center gap-1"
-                      >
-                        <X className="w-3.5 h-3.5" /> Rechazar
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
