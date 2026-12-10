@@ -90,9 +90,12 @@ function DashboardContent({ user }: { user: UserData | null }) {
   const [crearProyectoModalOpen, setCrearProyectoModalOpen] = useState(false);
   const [guiaModalOpen, setGuiaModalOpen] = useState(false);
 
-  const { data: dataEcs } = useSWR('/api/ecs', fetcher, { revalidateOnFocus: false });
+  const ecsUrl = selectedProyectoId ? `/api/ecs?proyectoId=${selectedProyectoId}` : '/api/ecs';
+  const cambiosUrl = selectedProyectoId ? `/api/cambios?proyectoId=${selectedProyectoId}` : '/api/cambios';
+
+  const { data: dataEcs } = useSWR(ecsUrl, fetcher, { revalidateOnFocus: false });
   const { data: dataLb } = useSWR('/api/lineas-base', fetcher, { revalidateOnFocus: false });
-  const { data: dataRfc } = useSWR('/api/cambios', fetcher, { revalidateOnFocus: false });
+  const { data: dataRfc } = useSWR(cambiosUrl, fetcher, { revalidateOnFocus: false });
   const { data: dataBloqueos } = useSWR('/api/bitacora/bloqueos-activos', fetcher, { revalidateOnFocus: false });
   const { data: dataAux, mutate: mutateAux } = useSWR('/api/auxiliares', fetcher, { revalidateOnFocus: false });
 

@@ -67,9 +67,10 @@ export default function CronogramaPage() {
   const { data: dataMe } = useSWR('/api/auth/me', fetcher, { revalidateOnFocus: false });
   const currentUser = dataMe?.success && dataMe.data?.user ? dataMe.data.user : null;
   const isAdmin = currentUser?.rol === 'ADMINISTRADOR' || currentUser?.rol === 'SUPERADMIN';
-  const { selectedProyectoId: globalProyectoId } = useActiveProject();
+  const { selectedProyectoId: globalProyectoId, setSelectedProyectoId: setGlobalProyectoId } =
+    useActiveProject();
   const [proyectos, setProyectos] = useState<{ id: string; codigo: string; nombre: string }[]>([]);
-  const [selectedProyectoId, setSelectedProyectoId] = useState<string>('');
+  const [selectedProyectoId, setSelectedProyectoId] = useState<string>(globalProyectoId || '');
 
   useEffect(() => {
     if (globalProyectoId) setSelectedProyectoId(globalProyectoId);
@@ -116,7 +117,7 @@ export default function CronogramaPage() {
         if (data.success) {
           if (Array.isArray(data.data.proyectos) && data.data.proyectos.length > 0) {
             setProyectos(data.data.proyectos);
-            setSelectedProyectoId(data.data.proyectos[0].id);
+            setSelectedProyectoId((prev) => prev || globalProyectoId || data.data.proyectos[0].id);
           } else {
             setProyectos([]);
             setLoading(false);
@@ -373,7 +374,11 @@ export default function CronogramaPage() {
 
               <select
                 value={selectedProyectoId}
-                onChange={(e) => setSelectedProyectoId(e.target.value)}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setSelectedProyectoId(nextId);
+                  setGlobalProyectoId(nextId);
+                }}
                 className="px-4 py-2 bg-[#14161E] border border-white/10 rounded-xl text-xs sm:text-sm font-semibold text-white focus:outline-none focus:border-amber-400/50 transition cursor-pointer"
               >
                 {proyectos.map((p) => (
@@ -1015,6 +1020,7 @@ export default function CronogramaPage() {
           onProyectoCreado={(nuevo) => {
             setProyectos((prev) => [nuevo, ...prev]);
             setSelectedProyectoId(nuevo.id);
+            setGlobalProyectoId(nuevo.id);
           }}
         />
       </main>
