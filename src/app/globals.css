@@ -41,20 +41,46 @@ body {
 /* Adaptación armónica del Tema Claro (Estilo Jira) para vistas existentes */
 html.light .bg-\[\#13151A\],
 html.light .bg-\[\#0F1115\],
-html.light .bg-\[\#111318\] {
+html.light .bg-\[\#111318\],
+html.light .bg-\[\#111319\],
+html.light .bg-\[\#12141A\],
+html.light .bg-\[\#14161D\] {
   background-color: #F4F5F7 !important;
 }
 
 html.light .bg-\[\#14161E\],
+html.light .bg-\[\#16181D\],
+html.light .bg-\[\#161820\],
+html.light .bg-\[\#161922\],
+html.light .bg-\[\#181A22\],
 html.light .bg-\[\#181B22\],
 html.light .bg-\[\#1A1D24\],
-html.light .bg-\[\#161922\] {
+html.light .bg-\[\#1A1D25\],
+html.light .bg-\[\#1C202A\],
+html.light .bg-\[\#1E222B\],
+html.light .bg-\[\#1E222D\] {
   background-color: #FFFFFF !important;
+}
+
+html.light .bg-\[\#232731\],
+html.light .bg-\[\#232733\],
+html.light .bg-\[\#232836\],
+html.light .bg-\[\#242832\],
+html.light .bg-\[\#252A36\],
+html.light .bg-\[\#2C323E\],
+html.light .bg-\[\#2F3543\],
+html.light .bg-\[\#252219\] {
+  background-color: #F4F5F7 !important;
 }
 
 html.light .border-white\/10,
 html.light .border-white\/5,
 html.light .border-white\/15 {
+  border-color: #DFE1E6 !important;
+}
+
+html.light .divide-white\/10 > :not([hidden]) ~ :not([hidden]),
+html.light .divide-white\/5 > :not([hidden]) ~ :not([hidden]) {
   border-color: #DFE1E6 !important;
 }
 
