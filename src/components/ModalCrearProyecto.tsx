@@ -32,6 +32,7 @@ export default function ModalCrearProyecto({
   const [nombre, setNombre] = useState('');
   const [clienteNombre, setClienteNombre] = useState('');
   const [metodologia, setMetodologia] = useState<'RUP' | 'SCRUM'>('RUP');
+  const [cantidadSprints, setCantidadSprints] = useState<number>(3);
   const [fechaInicio, setFechaInicio] = useState(new Date().toISOString().split('T')[0]);
   const [fechaFin, setFechaFin] = useState(
     new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
@@ -72,6 +73,7 @@ export default function ModalCrearProyecto({
           metodologia,
           fecha_inicio: fechaInicio,
           fecha_estimada_fin: fechaFin,
+          cantidad_sprints: metodologia === 'SCRUM' ? cantidadSprints : undefined,
         }),
       });
 
@@ -240,11 +242,41 @@ export default function ModalCrearProyecto({
                 </div>
                 <div className="font-bold text-xs">Ágil / Sprints</div>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  Sprint 0, Sprint 1 y Sprint 2 por iteraciones.
+                  Iteraciones configurables (1 a 12 Sprints) + Backlog.
                 </p>
               </button>
             </div>
           </div>
+
+          {metodologia === 'SCRUM' && (
+            <div
+              className={`p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+                isLight ? 'bg-emerald-50/70 border-emerald-200' : 'bg-emerald-500/10 border-emerald-500/25'
+              }`}
+            >
+              <div>
+                <p className="font-bold text-xs">Cantidad de Sprints iniciales</p>
+                <p className="text-[11px] text-slate-400">
+                  Se reparten automáticamente entre la fecha de inicio y fin. Luego puedes agregar más.
+                </p>
+              </div>
+              <select
+                value={cantidadSprints}
+                onChange={(e) => setCantidadSprints(Number(e.target.value))}
+                className={`px-3 py-1.5 rounded-lg border text-xs font-bold outline-none cursor-pointer shrink-0 ${
+                  isLight
+                    ? 'bg-white border-emerald-300 text-slate-900'
+                    : 'bg-[#0F1115] border-emerald-500/30 text-emerald-300'
+                }`}
+              >
+                {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>
+                    {n} {n === 1 ? 'Sprint' : 'Sprints'}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* Botones */}
           <div className="pt-3 border-t border-white/10 flex items-center justify-end gap-2">

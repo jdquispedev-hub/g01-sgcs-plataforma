@@ -16,6 +16,7 @@ const crearProyectoSchema = z.object({
   fecha_inicio: z.string().optional(),
   fecha_estimada_fin: z.string().optional(),
   descripcion: z.string().optional(),
+  cantidad_sprints: z.number().int().min(1).max(12).optional(),
 });
 
 // GET: Listar proyectos o detalle de uno por id
@@ -129,7 +130,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { codigo, nombre, cliente_nombre, metodologia, fecha_inicio, fecha_estimada_fin } = validation.data;
+    const { codigo, nombre, cliente_nombre, metodologia, fecha_inicio, fecha_estimada_fin, cantidad_sprints } = validation.data;
     let codigoUpper = (codigo || '').trim().toUpperCase();
     if (!codigoUpper) {
       let countProyectos = await prisma.proyectoCaso.count({
@@ -192,6 +193,7 @@ export async function POST(request: NextRequest) {
       fechaInicio: fInicio,
       fechaFin: fFin,
       adminId: session.userId,
+      cantidadSprints: cantidad_sprints,
     });
 
     // Auditoría inmutable (RNF-10)

@@ -75,9 +75,28 @@ export async function sembrarMetodologiaProyecto(params: {
   fechaInicio: Date;
   fechaFin?: Date | null;
   adminId?: string;
+  cantidadSprints?: number;
 }) {
-  const { proyectoId, metodologia, fechaInicio } = params;
-  const plantilla = PLANTILLAS_METODOLOGIA[metodologia] ?? PLANTILLAS_METODOLOGIA.RUP ?? [];
+  const { proyectoId, metodologia, fechaInicio, cantidadSprints } = params;
+
+  let plantilla = PLANTILLAS_METODOLOGIA[metodologia] ?? PLANTILLAS_METODOLOGIA.RUP ?? [];
+
+  if (metodologia === 'SCRUM' && cantidadSprints && cantidadSprints >= 1) {
+    const total = Math.min(Math.max(Math.round(cantidadSprints), 1), 12);
+    const pct = 1 / total;
+    plantilla = Array.from({ length: total }, (_, idx) => ({
+      nombre: `Sprint ${idx + 1}`,
+      fase: FaseMetodologia.SPRINT,
+      orden: idx + 1,
+      porcentajeDuracion: pct,
+      descripcion:
+        idx === 0
+          ? 'Iteración inicial: levantamiento, objetivos y primeros entregables.'
+          : idx === total - 1
+            ? 'Iteración de cierre: validación integral y entrega final.'
+            : 'Iteración de desarrollo y revisión incremental de entregables.',
+    }));
+  }
 
   const fInicio = new Date(fechaInicio);
   // Si no se proporcionó fecha fin, proyectar a 90 días por defecto
