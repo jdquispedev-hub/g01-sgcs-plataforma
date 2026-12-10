@@ -62,6 +62,25 @@ export async function POST(
 
     const { numero_version, descripcion, archivo_url } = validation.data;
 
+    // Evitar múltiples versiones pendientes simultáneas esperando dictamen
+    const versionPendiente = await prisma.versionEcs.findFirst({
+      where: {
+        ecs_id: params.id,
+        estado: 'PENDIENTE',
+      },
+      select: { numero_version: true },
+    });
+
+    if (versionPendiente) {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Ya existe la versión "${versionPendiente.numero_version}" pendiente de aprobación. Espera su dictamen antes de registrar otra.`,
+        },
+        { status: 409 }
+      );
+    }
+
     // Verificar número de versión único para este ECS (RF-07)
     const versionExistente = await prisma.versionEcs.findUnique({
       where: {

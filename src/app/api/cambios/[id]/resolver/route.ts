@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
-import { EstadoCambio, RolUsuario } from '@prisma/client';
+import { EstadoAsignacion, EstadoCambio, RolUsuario } from '@prisma/client';
 
 export const dynamic = 'force-dynamic';
 
@@ -63,6 +63,17 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       },
       include: {
         evaluacion: true,
+        ecs: {
+          select: {
+            id: true,
+            nombre: true,
+            proyecto_id: true,
+            responsable_id: true,
+            proyecto: {
+              select: { fecha_inicio: true, fecha_estimada_fin: true },
+            },
+          },
+        },
       },
     });
 
@@ -93,6 +104,39 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
           fecha_resolucion: new Date(),
         },
       });
+
+      // Si se aprueba el RFC, asignar actividad pendiente al responsable del ECS para que le llegue a su Bandeja
+      if (nuevoEstado === EstadoCambio.APROBADA && solicitud.ecs?.responsable_id) {
+        const hoy = new Date();
+        const pInicio = solicitud.ecs.proyecto?.fecha_inicio;
+        const pFin = solicitud.ecs.proyecto?.fecha_estimada_fin;
+        let inicioAct = pInicio && hoy < pInicio ? pInicio : hoy;
+        if (pFin && inicioAct > pFin) inicioAct = pFin;
+
+        const en7Dias = new Date(inicioAct.getTime() + 7 * 24 * 60 * 60 * 1000);
+        let finAct = pFin && en7Dias > pFin ? pFin : en7Dias;
+        if (finAct < inicioAct) finAct = inicioAct;
+
+        const primeraEtapa = await tx.etapaProyecto.findFirst({
+          where: { proyecto_id: solicitud.ecs.proyecto_id },
+          orderBy: { orden: 'asc' },
+        });
+
+        await tx.actividadCronograma.create({
+          data: {
+            proyecto_id: solicitud.ecs.proyecto_id,
+            etapa_id: primeraEtapa?.id || null,
+            titulo: `Implementar ${updated.codigo}: ${solicitud.ecs.nombre}`,
+            descripcion: `Cambio aprobado por RFC (${updated.codigo}): ${solicitud.descripcion}`,
+            codigo_caso_uso: 'RFC',
+            fecha_inicio: inicioAct,
+            fecha_fin: finAct,
+            responsable_id: solicitud.ecs.responsable_id,
+            ecs_id: solicitud.ecs_id,
+            estado_asignacion: EstadoAsignacion.PENDIENTE_ACEPTACION,
+          },
+        });
+      }
 
       // Registro de auditoría (RNF-10)
       await tx.auditoriaLog.create({

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
+import { EstadoCambio } from '@prisma/client';
 
 const resolucionSchema = z.object({
   decision: z.enum(['APROBAR', 'RECHAZAR'], {
@@ -88,6 +89,46 @@ export async function PATCH(
           user_agent: request.headers.get('user-agent') || 'desconocido',
         },
       });
+
+      // Si la versión fue aprobada y existía un RFC aprobado abierto para este ECS,
+      // cerrarlo automáticamente como IMPLEMENTADA para volver a congelar la Línea Base.
+      if (nuevoEstado === 'APROBADA') {
+        const rfcAbierto = await tx.solicitudCambio.findFirst({
+          where: {
+            ecs_id: params.id,
+            estado: EstadoCambio.APROBADA,
+          },
+          orderBy: { fecha_resolucion: 'desc' },
+        });
+
+        if (rfcAbierto) {
+          await tx.solicitudCambio.update({
+            where: { id: rfcAbierto.id },
+            data: {
+              estado: EstadoCambio.IMPLEMENTADA,
+              version_resultante_id: v.id,
+              fecha_implementacion: new Date(),
+            },
+          });
+
+          await tx.auditoriaLog.create({
+            data: {
+              usuario_id: session.userId,
+              accion: 'IMPLEMENTAR_CAMBIO_ECS',
+              entidad: 'SOLICITUD_CAMBIO',
+              entidad_id: rfcAbierto.id,
+              datos_nuevos: {
+                codigo: rfcAbierto.codigo,
+                version_resultante_id: v.id,
+                version_numero: v.numero_version,
+                cierre_automatico_por_aprobacion: true,
+              },
+              ip_address: request.headers.get('x-forwarded-for') || '127.0.0.1',
+              user_agent: request.headers.get('user-agent') || 'desconocido',
+            },
+          });
+        }
+      }
 
       return v;
     });
