@@ -22,6 +22,7 @@ interface ModalNuevaActividadProps {
   etapas: WorkspaceEtapa[];
   elementosConfig: WorkspaceEcsItem[];
   defaultEtapaId?: string;
+  allowBacklog?: boolean;
   onCreated: () => void;
 }
 
@@ -34,6 +35,7 @@ export default function ModalNuevaActividad({
   etapas,
   elementosConfig,
   defaultEtapaId,
+  allowBacklog = false,
   onCreated,
 }: ModalNuevaActividadProps) {
   const { theme } = useSgcsTheme();
@@ -59,7 +61,9 @@ export default function ModalNuevaActividad({
 
   useEffect(() => {
     if (!isOpen) return;
-    setEtapaId(defaultEtapaId || etapas[0]?.id || '');
+    setEtapaId(
+      defaultEtapaId === '__BACKLOG__' ? '' : defaultEtapaId || etapas[0]?.id || ''
+    );
     setError('');
     const hoy = new Date().toISOString().split('T')[0];
     const mas14 = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
@@ -170,7 +174,9 @@ export default function ModalNuevaActividad({
         <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
           {etapas.length > 0 && (
             <div>
-              <label className="font-semibold block mb-1">Fase / Etapa del Proyecto</label>
+              <label className="font-semibold block mb-1">
+                {allowBacklog ? 'Sprint / Backlog' : 'Fase / Etapa del Proyecto'}
+              </label>
               <select
                 value={etapaId}
                 onChange={(e) => setEtapaId(e.target.value)}
@@ -178,6 +184,7 @@ export default function ModalNuevaActividad({
                   isLight ? 'bg-slate-50 border-slate-200 text-slate-900' : 'bg-[#0F1115] border-white/10 text-white'
                 }`}
               >
+                {allowBacklog && <option value="">Backlog (Sin Sprint asignado)</option>}
                 {etapas.map((et) => (
                   <option key={et.id} value={et.id}>
                     {et.nombre} ({et.fase})

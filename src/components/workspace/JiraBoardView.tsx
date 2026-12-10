@@ -15,6 +15,9 @@ import {
   Clock,
   AlertCircle,
   FilterX,
+  ArrowRight,
+  ArrowLeft,
+  Archive,
 } from 'lucide-react';
 import { useSgcsTheme } from '@/components/ThemeProvider';
 import {
@@ -39,6 +42,8 @@ interface BoardCard {
   responsableInitials: string;
   versionLabel: string | null;
   plazoLabel: string | null;
+  actividadId: string | null;
+  canQuickMove: boolean;
   rawEcs: SlideOverItem | null;
 }
 
@@ -47,6 +52,12 @@ interface JiraBoardViewProps {
   etapas: WorkspaceEtapa[];
   elementosConfig: WorkspaceEcsItem[];
   onSelectItem: (item: SlideOverItem) => void;
+  enableQuickMove?: boolean;
+  onMoveActividadEstado?: (
+    actividadId: string,
+    nuevoEstado: 'PENDIENTE_ACEPTACION' | 'ACEPTADA' | 'EN_PROGRESO' | 'COMPLETADA'
+  ) => Promise<void>;
+  onMoveToBacklog?: (actividadId: string) => Promise<void>;
 }
 
 const COLUMNS: {
@@ -167,6 +178,9 @@ export default function JiraBoardView({
   etapas,
   elementosConfig,
   onSelectItem,
+  enableQuickMove = false,
+  onMoveActividadEstado,
+  onMoveToBacklog,
 }: JiraBoardViewProps) {
   const { theme } = useSgcsTheme();
   const isLight = theme === 'light';
@@ -175,6 +189,9 @@ export default function JiraBoardView({
   const [selectedUserId, setSelectedUserId] = useState<string>('');
   const [selectedFase, setSelectedFase] = useState<string>('TODAS');
   const [selectedCU, setSelectedCU] = useState<string>('TODOS');
+  const [draggingCardId, setDraggingCardId] = useState<string | null>(null);
+  const [dragOverCol, setDragOverCol] = useState<BoardColumnId | null>(null);
+  const [movingId, setMovingId] = useState<string | null>(null);
 
   // Construir tarjetas combinando etapas/actividades de la metodología + ECS del proyecto
   const cards = useMemo<BoardCard[]>(() => {
@@ -210,6 +227,8 @@ export default function JiraBoardView({
           responsableInitials: getInitials(respName),
           versionLabel: latestVersion ? `v${latestVersion.numero_version}` : null,
           plazoLabel: finLabel,
+          actividadId: act.id,
+          canQuickMove: Boolean(enableQuickMove && !linkedEcs),
           rawEcs: linkedEcs ? toSlideOverItem(linkedEcs) : null,
         });
       });
@@ -235,6 +254,8 @@ export default function JiraBoardView({
         responsableInitials: getInitials(respName),
         versionLabel: latestVersion ? `v${latestVersion.numero_version}` : null,
         plazoLabel: null,
+        actividadId: null,
+        canQuickMove: false,
         rawEcs: toSlideOverItem(ecs),
       });
     });
@@ -409,14 +430,45 @@ export default function JiraBoardView({
       <div className="flex lg:grid lg:grid-cols-4 gap-3 overflow-x-auto pb-2 snap-x">
         {COLUMNS.map((col) => {
           const colCards = filteredCards.filter((c) => c.column === col.id);
+          const isDropTarget = dragOverCol === col.id && col.id !== 'EN_DICTAMEN';
 
           return (
             <div
               key={col.id}
-              className={`min-w-[270px] lg:min-w-0 flex-1 snap-start rounded-xl border p-2.5 flex flex-col gap-2.5 min-h-[360px] ${
-                isLight
-                  ? 'bg-[#EBECF0]/70 border-slate-200/80'
-                  : 'bg-[#161922] border-white/10'
+              onDragOver={(e) => {
+                if (!enableQuickMove || col.id === 'EN_DICTAMEN') return;
+                e.preventDefault();
+                setDragOverCol(col.id);
+              }}
+              onDragLeave={() => {
+                if (dragOverCol === col.id) setDragOverCol(null);
+              }}
+              onDrop={async (e) => {
+                e.preventDefault();
+                setDragOverCol(null);
+                if (!enableQuickMove || !onMoveActividadEstado || col.id === 'EN_DICTAMEN') return;
+                const actId = e.dataTransfer.getData('text/plain');
+                if (!actId) return;
+                const targetEstado =
+                  col.id === 'POR_INICIAR'
+                    ? 'PENDIENTE_ACEPTACION'
+                    : col.id === 'EN_PROGRESO'
+                      ? 'EN_PROGRESO'
+                      : 'COMPLETADA';
+                setMovingId(actId);
+                try {
+                  await onMoveActividadEstado(actId, targetEstado);
+                } finally {
+                  setMovingId(null);
+                  setDraggingCardId(null);
+                }
+              }}
+              className={`min-w-[270px] lg:min-w-0 flex-1 snap-start rounded-xl border p-2.5 flex flex-col gap-2.5 min-h-[360px] transition-colors ${
+                isDropTarget
+                  ? 'border-emerald-400 ring-1 ring-emerald-400/50 bg-emerald-500/5'
+                  : isLight
+                    ? 'bg-[#EBECF0]/70 border-slate-200/80'
+                    : 'bg-[#161922] border-white/10'
               }`}
             >
               {/* Encabezado de columna */}
@@ -456,12 +508,22 @@ export default function JiraBoardView({
                     return (
                       <div
                         key={card.id}
+                        draggable={card.canQuickMove}
+                        onDragStart={(e) => {
+                          if (!card.canQuickMove || !card.actividadId) return;
+                          e.dataTransfer.setData('text/plain', card.actividadId);
+                          setDraggingCardId(card.actividadId);
+                        }}
+                        onDragEnd={() => {
+                          setDraggingCardId(null);
+                          setDragOverCol(null);
+                        }}
                         onClick={() => {
                           if (card.rawEcs) onSelectItem(card.rawEcs);
                         }}
                         className={`rounded-lg border p-3 space-y-2.5 transition-all ${
-                          card.rawEcs ? 'cursor-pointer' : ''
-                        } ${
+                          card.rawEcs ? 'cursor-pointer' : card.canQuickMove ? 'cursor-grab active:cursor-grabbing' : ''
+                        } ${draggingCardId === card.actividadId ? 'opacity-50' : ''} ${
                           isLight
                             ? 'bg-white border-slate-200 hover:border-blue-400 shadow-2xs hover:shadow-sm'
                             : 'bg-[#1E222D] border-white/10 hover:border-amber-400/50 hover:bg-[#232836]'
@@ -534,6 +596,76 @@ export default function JiraBoardView({
                             </span>
                           </div>
                         </div>
+
+                        {card.canQuickMove && card.actividadId && (onMoveActividadEstado || onMoveToBacklog) && (
+                          <div
+                            className="pt-2 border-t border-white/10 flex items-center justify-between gap-1.5"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {onMoveToBacklog && (
+                              <button
+                                type="button"
+                                disabled={movingId === card.actividadId}
+                                onClick={async () => {
+                                  if (!card.actividadId) return;
+                                  setMovingId(card.actividadId);
+                                  try {
+                                    await onMoveToBacklog(card.actividadId);
+                                  } finally {
+                                    setMovingId(null);
+                                  }
+                                }}
+                                className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/10 text-slate-400 hover:text-slate-200 transition inline-flex items-center gap-1"
+                                title="Devolver al Backlog"
+                              >
+                                <Archive className="w-2.5 h-2.5" />
+                                <span>Backlog</span>
+                              </button>
+                            )}
+                            {onMoveActividadEstado && col.id !== 'POR_INICIAR' && col.id !== 'EN_DICTAMEN' && (
+                              <button
+                                type="button"
+                                disabled={movingId === card.actividadId}
+                                onClick={async () => {
+                                  if (!card.actividadId) return;
+                                  const prevEstado =
+                                    col.id === 'APROBADO' ? 'EN_PROGRESO' : 'PENDIENTE_ACEPTACION';
+                                  setMovingId(card.actividadId);
+                                  try {
+                                    await onMoveActividadEstado(card.actividadId, prevEstado);
+                                  } finally {
+                                    setMovingId(null);
+                                  }
+                                }}
+                                className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/10 text-slate-400 hover:text-slate-200 transition inline-flex items-center gap-1"
+                                title={col.id === 'APROBADO' ? 'Reabrir en progreso' : 'Regresar a Por Iniciar'}
+                              >
+                                <ArrowLeft className="w-2.5 h-2.5" />
+                                <span>{col.id === 'APROBADO' ? 'Reabrir' : 'Por Iniciar'}</span>
+                              </button>
+                            )}
+                            {onMoveActividadEstado && col.id !== 'APROBADO' && (
+                              <button
+                                type="button"
+                                disabled={movingId === card.actividadId}
+                                onClick={async () => {
+                                  if (!card.actividadId) return;
+                                  const nextEstado = col.id === 'POR_INICIAR' ? 'EN_PROGRESO' : 'COMPLETADA';
+                                  setMovingId(card.actividadId);
+                                  try {
+                                    await onMoveActividadEstado(card.actividadId, nextEstado);
+                                  } finally {
+                                    setMovingId(null);
+                                  }
+                                }}
+                                className="ml-auto text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/25 transition inline-flex items-center gap-1"
+                              >
+                                <span>{col.id === 'POR_INICIAR' ? 'Iniciar' : 'Completar'}</span>
+                                <ArrowRight className="w-2.5 h-2.5" />
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     );
                   })
