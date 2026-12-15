@@ -3,18 +3,24 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
 import { EstadoAsignacion } from '@prisma/client';
+import { validateWithinProjectRange } from '@/lib/date-range';
 
 export const dynamic = 'force-dynamic';
 
-const actualizarEstadoSchema = z.object({
+const actualizarTareaSchema = z.object({
   estado_asignacion: z
     .enum(['PENDIENTE_ACEPTACION', 'ACEPTADA', 'EN_PROGRESO', 'COMPLETADA'])
     .optional(),
   etapa_id: z.string().uuid().nullable().optional(),
+  titulo: z.string().min(3, 'El título debe tener al menos 3 caracteres').max(200).optional(),
+  descripcion: z.string().nullable().optional(),
+  responsable_id: z.string().uuid().nullable().optional(),
+  fecha_inicio: z.string().optional(),
+  fecha_fin: z.string().optional(),
 });
 
 /**
- * PATCH: Actualiza el estado de avance en el tablero o mueve la tarea entre Backlog y Sprints.
+ * PATCH: Actualiza estado, Sprint/Backlog o detalles editables de una tarea/actividad.
  */
 export async function PATCH(
   request: NextRequest,
@@ -27,7 +33,7 @@ export async function PATCH(
     }
 
     const body = await request.json();
-    const validation = actualizarEstadoSchema.safeParse(body);
+    const validation = actualizarTareaSchema.safeParse(body);
     if (!validation.success) {
       return NextResponse.json(
         { success: false, message: 'Datos inválidos', errors: validation.error.format() },
@@ -35,10 +41,27 @@ export async function PATCH(
       );
     }
 
-    const { estado_asignacion, etapa_id } = validation.data;
-    if (estado_asignacion === undefined && etapa_id === undefined) {
+    const {
+      estado_asignacion,
+      etapa_id,
+      titulo,
+      descripcion,
+      responsable_id,
+      fecha_inicio,
+      fecha_fin,
+    } = validation.data;
+
+    if (
+      estado_asignacion === undefined &&
+      etapa_id === undefined &&
+      titulo === undefined &&
+      descripcion === undefined &&
+      responsable_id === undefined &&
+      fecha_inicio === undefined &&
+      fecha_fin === undefined
+    ) {
       return NextResponse.json(
-        { success: false, message: 'Debe indicar estado_asignacion o etapa_id' },
+        { success: false, message: 'Debe indicar al menos un campo para actualizar' },
         { status: 400 }
       );
     }
@@ -47,6 +70,11 @@ export async function PATCH(
       where: {
         id: params.id,
         proyecto: { organizacion_id: session.organizacionId },
+      },
+      include: {
+        proyecto: {
+          select: { fecha_inicio: true, fecha_estimada_fin: true },
+        },
       },
     });
 
@@ -57,16 +85,23 @@ export async function PATCH(
     const esAdmin = ['SUPERADMIN', 'ADMINISTRADOR'].includes(session.rol);
     const esAsignado = actividad.responsable_id === session.userId;
 
-    if (etapa_id !== undefined && !esAdmin) {
+    const tocaCamposAdmin =
+      etapa_id !== undefined ||
+      responsable_id !== undefined ||
+      titulo !== undefined ||
+      fecha_inicio !== undefined ||
+      fecha_fin !== undefined;
+
+    if (tocaCamposAdmin && !esAdmin) {
       return NextResponse.json(
-        { success: false, message: 'Solo el Administrador puede mover tareas entre Backlog y Sprints' },
+        { success: false, message: 'Solo el Administrador puede editar asignación, Sprint o fechas' },
         { status: 403 }
       );
     }
 
-    if (estado_asignacion !== undefined && !esAdmin && !esAsignado) {
+    if ((estado_asignacion !== undefined || descripcion !== undefined) && !esAdmin && !esAsignado) {
       return NextResponse.json(
-        { success: false, message: 'No tienes permiso para cambiar el estado de esta tarea' },
+        { success: false, message: 'No tienes permiso para actualizar esta tarea' },
         { status: 403 }
       );
     }
@@ -84,6 +119,22 @@ export async function PATCH(
       }
     }
 
+    const nextInicio = fecha_inicio ? new Date(fecha_inicio) : actividad.fecha_inicio;
+    const nextFin = fecha_fin ? new Date(fecha_fin) : actividad.fecha_fin;
+
+    if (fecha_inicio !== undefined || fecha_fin !== undefined) {
+      const rangoError = validateWithinProjectRange({
+        start: nextInicio,
+        end: nextFin,
+        projectStart: actividad.proyecto.fecha_inicio,
+        projectEnd: actividad.proyecto.fecha_estimada_fin,
+        entityLabel: 'la tarea',
+      });
+      if (rangoError) {
+        return NextResponse.json({ success: false, message: rangoError }, { status: 400 });
+      }
+    }
+
     const actualizada = await prisma.actividadCronograma.update({
       where: { id: params.id },
       data: {
@@ -91,6 +142,11 @@ export async function PATCH(
           ? { estado_asignacion: estado_asignacion as EstadoAsignacion }
           : {}),
         ...(etapa_id !== undefined ? { etapa_id } : {}),
+        ...(titulo !== undefined ? { titulo: titulo.trim() } : {}),
+        ...(descripcion !== undefined ? { descripcion: descripcion?.trim() || null } : {}),
+        ...(responsable_id !== undefined ? { responsable_id } : {}),
+        ...(fecha_inicio !== undefined ? { fecha_inicio: nextInicio } : {}),
+        ...(fecha_fin !== undefined ? { fecha_fin: nextFin } : {}),
       },
     });
 
@@ -103,10 +159,12 @@ export async function PATCH(
         datos_anteriores: {
           estado_asignacion: actividad.estado_asignacion,
           etapa_id: actividad.etapa_id,
+          titulo: actividad.titulo,
         },
         datos_nuevos: {
           estado_asignacion: actualizada.estado_asignacion,
           etapa_id: actualizada.etapa_id,
+          titulo: actualizada.titulo,
         },
       },
     });

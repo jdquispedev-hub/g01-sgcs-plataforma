@@ -52,6 +52,7 @@ interface JiraBoardViewProps {
   etapas: WorkspaceEtapa[];
   elementosConfig: WorkspaceEcsItem[];
   onSelectItem: (item: SlideOverItem) => void;
+  onSelectTask?: (actividadId: string) => void;
   enableQuickMove?: boolean;
   onMoveActividadEstado?: (
     actividadId: string,
@@ -178,6 +179,7 @@ export default function JiraBoardView({
   etapas,
   elementosConfig,
   onSelectItem,
+  onSelectTask,
   enableQuickMove = false,
   onMoveActividadEstado,
   onMoveToBacklog,
@@ -519,38 +521,52 @@ export default function JiraBoardView({
                           setDragOverCol(null);
                         }}
                         onClick={() => {
-                          if (card.rawEcs) onSelectItem(card.rawEcs);
+                          if (card.rawEcs) {
+                            onSelectItem(card.rawEcs);
+                          } else if (card.actividadId && onSelectTask) {
+                            onSelectTask(card.actividadId);
+                          }
                         }}
-                        className={`rounded-lg border p-3 space-y-2.5 transition-all ${
-                          card.rawEcs ? 'cursor-pointer' : card.canQuickMove ? 'cursor-grab active:cursor-grabbing' : ''
+                        className={`rounded-xl border p-3.5 space-y-2.5 transition-all ${
+                          card.rawEcs || (card.actividadId && onSelectTask)
+                            ? 'cursor-pointer'
+                            : card.canQuickMove
+                              ? 'cursor-grab active:cursor-grabbing'
+                              : ''
                         } ${draggingCardId === card.actividadId ? 'opacity-50' : ''} ${
                           isLight
-                            ? 'bg-white border-slate-200 hover:border-blue-400 shadow-2xs hover:shadow-sm'
-                            : 'bg-[#1E222D] border-white/10 hover:border-amber-400/50 hover:bg-[#232836]'
+                            ? 'bg-white border-slate-200/90 hover:border-blue-400 shadow-2xs hover:shadow-md'
+                            : 'bg-[#1E222D] border-white/10 hover:border-emerald-400/50 hover:bg-[#232836]'
                         }`}
                       >
                         {/* Título de la tarjeta */}
                         <p
-                          className={`text-xs font-semibold leading-snug line-clamp-2 ${
+                          className={`text-[13px] font-semibold leading-snug line-clamp-2 ${
                             isLight ? 'text-slate-800' : 'text-slate-100'
                           }`}
                         >
                           {card.nombre}
                         </p>
 
-                        {/* Etiquetas: Fase/Sprint de Metodología + Caso de Uso */}
+                        {/* Meta limpia estilo Jira: Fase/Sprint + Fecha límite si existe */}
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span
-                            className={`text-[10px] font-bold px-1.5 py-0.5 rounded border uppercase tracking-wide ${getFasePillColors(
+                            className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border tracking-wide ${getFasePillColors(
                               card.faseKey
                             )}`}
                           >
                             {card.faseLabel}
                           </span>
-                          {card.codigo_caso_uso && (
-                            <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-500 border border-sky-500/25">
-                              <Tag className="w-2.5 h-2.5" />
-                              {card.codigo_caso_uso}
+                          {card.plazoLabel && (
+                            <span
+                              className={`inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-md ${
+                                isLight
+                                  ? 'bg-slate-100 text-slate-600'
+                                  : 'bg-white/5 text-slate-400'
+                              }`}
+                            >
+                              <Clock className="w-2.5 h-2.5" />
+                              {card.plazoLabel}
                             </span>
                           )}
                         </div>

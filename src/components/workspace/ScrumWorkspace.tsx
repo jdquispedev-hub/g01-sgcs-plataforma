@@ -17,6 +17,10 @@ import {
   CheckCircle2,
   ArrowRight,
   AlertTriangle,
+  GripVertical,
+  Target,
+  ChevronDown,
+  ChevronRight,
 } from 'lucide-react';
 import { useSgcsTheme } from '@/components/ThemeProvider';
 import BandejaAsignacionesUsuario from '@/components/BandejaAsignacionesUsuario';
@@ -26,6 +30,7 @@ import {
 } from '@/components/workspace/EntregablesDataGrid';
 import JiraBoardView from '@/components/workspace/JiraBoardView';
 import ModalNuevaActividad from '@/components/workspace/ModalNuevaActividad';
+import TaskSlidePanel, { TaskPanelData } from '@/components/workspace/TaskSlidePanel';
 import ReporteTrazabilidadCasoUso from '@/components/ReporteTrazabilidadCasoUso';
 import { SlideOverItem } from '@/components/NotionSlideOver';
 import { ToastBanner, ToastState } from '@/components/UiFeedback';
@@ -104,12 +109,21 @@ export default function ScrumWorkspace({
   // Modal Nuevo Sprint
   const [modalSprintOpen, setModalSprintOpen] = useState(false);
   const [sprintNombre, setSprintNombre] = useState('');
+  const [sprintMeta, setSprintMeta] = useState('');
   const [sprintInicio, setSprintInicio] = useState(() => toDateInputString(new Date()));
   const [sprintFin, setSprintFin] = useState(() =>
     toDateInputString(new Date(Date.now() + 14 * 24 * 60 * 60 * 1000))
   );
   const [sprintError, setSprintError] = useState<string | null>(null);
   const [savingSprint, setSavingSprint] = useState(false);
+
+  // Creación rápida inline en Backlog + Drag & Drop hacia Sprint
+  const [inlineBacklogTitle, setInlineBacklogTitle] = useState('');
+  const [creatingInline, setCreatingInline] = useState(false);
+  const [dragOverSprintId, setDragOverSprintId] = useState<string | null>(null);
+  const [dragOverBacklog, setDragOverBacklog] = useState(false);
+  const [collapsedSprints, setCollapsedSprints] = useState<Record<string, boolean>>({});
+  const [selectedTask, setSelectedTask] = useState<TaskPanelData | null>(null);
 
   // Modal Cerrar Sprint
   const [cerrarSprintTarget, setCerrarSprintTarget] = useState<WorkspaceEtapa | null>(null);
@@ -190,6 +204,7 @@ export default function ScrumWorkspace({
         body: JSON.stringify({
           proyecto_id: proyectoDetalle.id,
           nombre: sprintNombre.trim() || undefined,
+          descripcion: sprintMeta.trim() || undefined,
           fecha_inicio: sprintInicio,
           fecha_fin: sprintFin,
         }),
@@ -201,12 +216,72 @@ export default function ScrumWorkspace({
       }
       setModalSprintOpen(false);
       setSprintNombre('');
+      setSprintMeta('');
       setToast({ type: 'success', message: data.message || 'Sprint creado.' });
       onRefreshProyecto();
     } catch {
       setSprintError('Error de conexión al crear el Sprint');
     } finally {
       setSavingSprint(false);
+    }
+  };
+
+  const handleQuickCreateBacklog = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const titulo = inlineBacklogTitle.trim();
+    if (!proyectoDetalle?.id || titulo.length < 3 || creatingInline) return;
+
+    const projMin = toDateInputString(proyectoDetalle.fecha_inicio);
+    const projMax = toDateInputString(proyectoDetalle.fecha_estimada_fin);
+    let initStart = toDateInputString(new Date());
+    if (projMin && initStart < projMin) initStart = projMin;
+    if (projMax && initStart > projMax) initStart = projMax;
+    let initEnd = toDateInputString(new Date(Date.now() + 14 * 24 * 60 * 60 * 1000));
+    if (initEnd < initStart) initEnd = initStart;
+    if (projMax && initEnd > projMax) initEnd = projMax;
+
+    setCreatingInline(true);
+    try {
+      const res = await fetch('/api/cronograma/actividades', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          proyecto_id: proyectoDetalle.id,
+          etapa_id: null,
+          titulo,
+          fecha_inicio: initStart,
+          fecha_fin: initEnd,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setToast({ type: 'error', message: data.message || 'No se pudo crear la tarea en el Backlog' });
+        return;
+      }
+      setInlineBacklogTitle('');
+      setToast({ type: 'success', message: 'Tarea agregada al Backlog.' });
+      onRefreshProyecto();
+    } catch {
+      setToast({ type: 'error', message: 'Error de conexión al crear tarea en el Backlog' });
+    } finally {
+      setCreatingInline(false);
+    }
+  };
+
+  const handleOpenTaskById = (actividadId: string) => {
+    const fromAll = (proyectoDetalle?.actividades_cronograma || []).find(
+      (a: any) => a.id === actividadId
+    );
+    if (fromAll) {
+      setSelectedTask(fromAll);
+      return;
+    }
+    for (const etapa of proyectoDetalle?.etapas || []) {
+      const found = (etapa.actividades || []).find((a: any) => a.id === actividadId);
+      if (found) {
+        setSelectedTask({ ...found, etapa_id: etapa.id });
+        return;
+      }
     }
   };
 
@@ -472,15 +547,103 @@ export default function ScrumWorkspace({
             <span>Cargando tablero SCRUM...</span>
           </div>
         ) : (
-          <JiraBoardView
-            metodologia={metodologia}
-            etapas={filteredEtapas}
-            elementosConfig={filteredElementosConfig}
-            onSelectItem={onOpenDrawer}
-            enableQuickMove
-            onMoveActividadEstado={handleMoveActividadEstado}
-            onMoveToBacklog={isAdmin ? (actId) => handleAssignSprint(actId, null) : undefined}
-          />
+          <div className="space-y-3">
+            {/* Encabezado de Sprint Activo estilo Jira: Meta, Días restantes y Completar Sprint */}
+            {(() => {
+              const etapasAll = proyectoDetalle?.etapas || [];
+              const sprintEnFoco =
+                effectiveSprintFilter !== 'TODOS'
+                  ? etapasAll.find((e) => e.id === effectiveSprintFilter)
+                  : etapasAll.find((e: any) => !e.descripcion?.startsWith('[CERRADO]'));
+              if (!sprintEnFoco) return null;
+
+              const cerrado = Boolean((sprintEnFoco as any).descripcion?.startsWith('[CERRADO]'));
+              const metaRaw = ((sprintEnFoco as any).descripcion || '').replace(/^\[CERRADO\]\s*/, '').trim();
+              const finDateStr = toDateInputString((sprintEnFoco as any).fecha_fin);
+              const hoyStr = toDateInputString(new Date());
+              let diasText = '';
+              if (finDateStr) {
+                const diffDays = Math.ceil(
+                  (new Date(finDateStr).getTime() - new Date(hoyStr).getTime()) / (1000 * 60 * 60 * 24)
+                );
+                diasText =
+                  diffDays < 0
+                    ? `Venció hace ${Math.abs(diffDays)} día(s)`
+                    : diffDays === 0
+                      ? 'Vence hoy'
+                      : `${diffDays} día(s) restantes`;
+              }
+
+              return (
+                <div
+                  className={`rounded-xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    isLight ? 'bg-white border-slate-200' : 'bg-[#181B22] border-white/10'
+                  }`}
+                >
+                  <div className="min-w-0 space-y-0.5">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs font-bold text-white">{sprintEnFoco.nombre}</span>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                          cerrado
+                            ? 'bg-slate-500/15 text-slate-400 border-slate-500/30'
+                            : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                        }`}
+                      >
+                        {cerrado ? 'CERRADO' : 'EN CURSO'}
+                      </span>
+                      {diasText && !cerrado && (
+                        <span className="text-[11px] font-medium text-slate-400 flex items-center gap-1">
+                          <Calendar className="w-3 h-3 text-amber-400" />
+                          {diasText}
+                        </span>
+                      )}
+                    </div>
+                    {metaRaw && (
+                      <p className="text-[11px] text-slate-400 flex items-center gap-1.5 truncate">
+                        <Target className="w-3 h-3 text-emerald-400 shrink-0" />
+                        <span className="truncate">{metaRaw}</span>
+                      </p>
+                    )}
+                  </div>
+
+                  {isAdmin && !cerrado && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const otros = etapasAll.filter(
+                          (e) =>
+                            e.id !== sprintEnFoco.id &&
+                            !(e as any).descripcion?.startsWith('[CERRADO]')
+                        );
+                        setDestinoCierreId(otros[0]?.id || 'BACKLOG');
+                        setCerrarSprintTarget(sprintEnFoco);
+                      }}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 shrink-0 transition ${
+                        isLight
+                          ? 'bg-slate-900 hover:bg-slate-800 text-white'
+                          : 'bg-white/10 hover:bg-white/15 text-white border border-white/10'
+                      }`}
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
+                      <span>Completar Sprint</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })()}
+
+            <JiraBoardView
+              metodologia={metodologia}
+              etapas={filteredEtapas}
+              elementosConfig={filteredElementosConfig}
+              onSelectItem={onOpenDrawer}
+              onSelectTask={handleOpenTaskById}
+              enableQuickMove
+              onMoveActividadEstado={handleMoveActividadEstado}
+              onMoveToBacklog={isAdmin ? (actId) => handleAssignSprint(actId, null) : undefined}
+            />
+          </div>
         ))}
 
       {activeTab === 'BACKLOG' && (
@@ -513,46 +676,91 @@ export default function ScrumWorkspace({
               )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="space-y-3">
               {(proyectoDetalle?.etapas || []).map((etapa) => {
                 const cerrado = Boolean((etapa as any).descripcion?.startsWith('[CERRADO]'));
                 const acts = etapa.actividades || [];
                 const completadas = acts.filter((a: any) => a.estado_asignacion === 'COMPLETADA').length;
                 const pendientes = acts.length - completadas;
+                const isExpanded =
+                  collapsedSprints[etapa.id] !== undefined
+                    ? !collapsedSprints[etapa.id]
+                    : !cerrado;
+
                 return (
                   <div
                     key={etapa.id}
-                    className={`rounded-xl border p-3.5 space-y-2.5 ${
-                      isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#13151A] border-white/10'
+                    onDragOver={(e) => {
+                      if (!isAdmin || cerrado) return;
+                      e.preventDefault();
+                      setDragOverSprintId(etapa.id);
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverSprintId === etapa.id) setDragOverSprintId(null);
+                    }}
+                    onDrop={async (e) => {
+                      e.preventDefault();
+                      setDragOverSprintId(null);
+                      if (!isAdmin || cerrado) return;
+                      const actId = e.dataTransfer.getData('text/plain');
+                      if (actId) await handleAssignSprint(actId, etapa.id);
+                    }}
+                    className={`rounded-xl border transition-all overflow-hidden ${
+                      dragOverSprintId === etapa.id
+                        ? 'border-emerald-400 ring-1 ring-emerald-400/50 bg-emerald-500/10'
+                        : isLight
+                          ? 'bg-slate-50 border-slate-200'
+                          : 'bg-[#13151A] border-white/10'
                     }`}
                   >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="text-xs font-bold text-white truncate">{etapa.nombre}</p>
-                        <p className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
-                          <Calendar className="w-3 h-3" />
-                          <span>
-                            {toDateInputString((etapa as any).fecha_inicio) || '...'} →{' '}
-                            {toDateInputString((etapa as any).fecha_fin) || '...'}
-                          </span>
-                        </p>
-                      </div>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
-                          cerrado
-                            ? 'bg-slate-500/15 text-slate-400 border-slate-500/30'
-                            : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
-                        }`}
+                    {/* Encabezado desplegable del Sprint */}
+                    <div className="p-3.5 flex flex-wrap items-center justify-between gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCollapsedSprints((prev) => ({
+                            ...prev,
+                            [etapa.id]: isExpanded,
+                          }))
+                        }
+                        className="flex items-center gap-2 text-left min-w-0 flex-1"
                       >
-                        {cerrado ? 'CERRADO' : 'ACTIVO'}
-                      </span>
-                    </div>
+                        {isExpanded ? (
+                          <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+                        ) : (
+                          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                        )}
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-xs font-bold text-white truncate">{etapa.nombre}</span>
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border shrink-0 ${
+                                cerrado
+                                  ? 'bg-slate-500/15 text-slate-400 border-slate-500/30'
+                                  : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                              }`}
+                            >
+                              {cerrado ? 'CERRADO' : 'ACTIVO'}
+                            </span>
+                            <span className="text-[11px] text-slate-400">
+                              ({acts.length} {acts.length === 1 ? 'tarea' : 'tareas'})
+                            </span>
+                          </div>
+                          <p className="text-[11px] text-slate-400 flex items-center gap-2 mt-0.5">
+                            <span className="inline-flex items-center gap-1">
+                              <Calendar className="w-3 h-3" />
+                              {toDateInputString((etapa as any).fecha_inicio) || '...'} →{' '}
+                              {toDateInputString((etapa as any).fecha_fin) || '...'}
+                            </span>
+                            <span>•</span>
+                            <span>
+                              <strong className="text-emerald-400">{completadas}</strong> completadas,{' '}
+                              <strong className="text-amber-400">{pendientes}</strong> pendientes
+                            </span>
+                          </p>
+                        </div>
+                      </button>
 
-                    <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-white/10">
-                      <span>
-                        <strong className="text-emerald-400">{completadas}</strong> completadas •{' '}
-                        <strong className="text-amber-400">{pendientes}</strong> pendientes
-                      </span>
                       {isAdmin && !cerrado && (
                         <button
                           type="button"
@@ -565,23 +773,108 @@ export default function ScrumWorkspace({
                             setDestinoCierreId(otros[0]?.id || 'BACKLOG');
                             setCerrarSprintTarget(etapa);
                           }}
-                          className="text-[11px] font-bold text-amber-400 hover:underline flex items-center gap-1"
+                          className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-amber-400/10 hover:bg-amber-400/20 text-amber-400 border border-amber-400/25 flex items-center gap-1 shrink-0 transition"
                         >
                           <Lock className="w-3 h-3" />
                           <span>Cerrar Sprint</span>
                         </button>
                       )}
                     </div>
+
+                    {/* Lista desplegable de tareas del Sprint */}
+                    {isExpanded && (
+                      <div
+                        className={`px-3.5 pb-3.5 pt-2 border-t space-y-1.5 ${
+                          isLight ? 'border-slate-200 bg-white/60' : 'border-white/10 bg-[#161922]/60'
+                        }`}
+                      >
+                        {acts.length === 0 ? (
+                          <div className="p-3 rounded-lg border border-dashed border-white/10 text-center text-[11px] text-slate-500">
+                            Sin tareas aún. Arrastra ítems desde el Product Backlog aquí.
+                          </div>
+                        ) : (
+                          acts.map((act: any) => {
+                            const statusLabel =
+                              act.estado_asignacion === 'COMPLETADA'
+                                ? 'Completada'
+                                : act.estado_asignacion === 'EN_PROGRESO' ||
+                                    act.estado_asignacion === 'ACEPTADA'
+                                  ? 'En Progreso'
+                                  : 'Por Iniciar';
+                            const statusStyle =
+                              act.estado_asignacion === 'COMPLETADA'
+                                ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                                : act.estado_asignacion === 'EN_PROGRESO' ||
+                                    act.estado_asignacion === 'ACEPTADA'
+                                  ? 'bg-sky-500/15 text-sky-400 border-sky-500/30'
+                                  : 'bg-slate-500/15 text-slate-400 border-slate-500/30';
+
+                            return (
+                              <div
+                                key={act.id}
+                                draggable={isAdmin && !cerrado}
+                                onDragStart={(e) => {
+                                  e.dataTransfer.setData('text/plain', act.id);
+                                }}
+                                onClick={() => setSelectedTask({ ...act, etapa_id: etapa.id })}
+                                className={`rounded-lg border px-3 py-2 flex items-center justify-between gap-2 cursor-pointer transition hover:border-emerald-400/40 ${
+                                  isLight ? 'bg-white border-slate-200' : 'bg-[#1A1D25] border-white/10'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 min-w-0">
+                                  {isAdmin && !cerrado && (
+                                    <GripVertical className="w-3.5 h-3.5 text-slate-500 shrink-0 cursor-grab" />
+                                  )}
+                                  <span className="font-mono text-[10px] font-bold text-slate-400 shrink-0">
+                                    ACT-{act.id.slice(0, 4).toUpperCase()}
+                                  </span>
+                                  <span className="text-xs font-semibold text-white truncate">
+                                    {act.titulo}
+                                  </span>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <span className="hidden sm:inline text-[11px] text-slate-400 truncate max-w-[140px]">
+                                    {act.responsable?.nombre_completo?.split('(')[0]?.trim() || 'Sin asignar'}
+                                  </span>
+                                  <span
+                                    className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${statusStyle}`}
+                                  >
+                                    {statusLabel}
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    )}
                   </div>
                 );
               })}
             </div>
           </div>
 
-          {/* Product Backlog (Tareas sin Sprint) */}
+          {/* Product Backlog (Tareas sin Sprint - acepta drop para devolver desde un Sprint) */}
           <div
-            className={`rounded-2xl border p-4 sm:p-5 space-y-3 ${
-              isLight ? 'bg-white border-slate-200' : 'bg-[#181B22] border-white/10'
+            onDragOver={(e) => {
+              if (!isAdmin) return;
+              e.preventDefault();
+              setDragOverBacklog(true);
+            }}
+            onDragLeave={() => setDragOverBacklog(false)}
+            onDrop={async (e) => {
+              e.preventDefault();
+              setDragOverBacklog(false);
+              if (!isAdmin) return;
+              const actId = e.dataTransfer.getData('text/plain');
+              if (actId) await handleAssignSprint(actId, null);
+            }}
+            className={`rounded-2xl border p-4 sm:p-5 space-y-3 transition-all ${
+              dragOverBacklog
+                ? 'border-emerald-400 ring-1 ring-emerald-400/50 bg-emerald-500/5'
+                : isLight
+                  ? 'bg-white border-slate-200'
+                  : 'bg-[#181B22] border-white/10'
             }`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -606,29 +899,67 @@ export default function ScrumWorkspace({
               )}
             </div>
 
+            {isAdmin && (
+              <form onSubmit={handleQuickCreateBacklog} className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={inlineBacklogTitle}
+                  onChange={(e) => setInlineBacklogTitle(e.target.value)}
+                  placeholder="+ ¿Qué se necesita hacer? (Escribe y presiona Enter para crear en el Backlog)"
+                  className={`flex-1 px-3.5 py-2 rounded-xl border text-xs outline-none transition ${
+                    isLight
+                      ? 'bg-slate-50 border-slate-200 text-slate-900 focus:border-blue-500'
+                      : 'bg-[#13151A] border-white/10 text-white placeholder:text-slate-500 focus:border-emerald-400/60'
+                  }`}
+                />
+                {inlineBacklogTitle.trim().length >= 3 && (
+                  <button
+                    type="submit"
+                    disabled={creatingInline}
+                    className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shrink-0 transition"
+                  >
+                    {creatingInline ? 'Guardando...' : 'Agregar'}
+                  </button>
+                )}
+              </form>
+            )}
+
             {backlogItems.length === 0 ? (
-              <div className="p-8 text-center rounded-xl border border-dashed border-white/10 text-xs text-slate-400">
-                No hay tareas sueltas en el Backlog. Todas están asignadas a un Sprint o aún no has creado ítems de Backlog.
+              <div className="p-6 text-center rounded-xl border border-dashed border-white/10 text-xs text-slate-400">
+                No hay tareas sueltas en el Backlog. Usa el campo de arriba para crear una al instante o arrastra tareas aquí.
               </div>
             ) : (
               <div className="space-y-2">
                 {backlogItems.map((act: any) => (
                   <div
                     key={act.id}
-                    className={`rounded-xl border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                    draggable={isAdmin}
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData('text/plain', act.id);
+                    }}
+                    onClick={() => setSelectedTask(act)}
+                    className={`rounded-xl border p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer transition hover:border-emerald-400/40 ${
                       isLight ? 'bg-slate-50 border-slate-200' : 'bg-[#13151A] border-white/10'
                     }`}
                   >
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-white truncate">{act.titulo}</p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
-                        {act.responsable?.nombre_completo || 'Sin responsable'} •{' '}
-                        {toDateInputString(act.fecha_inicio)} → {toDateInputString(act.fecha_fin)}
-                      </p>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      {isAdmin && (
+                        <GripVertical className="w-4 h-4 text-slate-500 shrink-0 cursor-grab" />
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-white truncate">{act.titulo}</p>
+                        <p className="text-[11px] text-slate-400 mt-0.5">
+                          {act.responsable?.nombre_completo || 'Sin responsable'} •{' '}
+                          {toDateInputString(act.fecha_inicio)} → {toDateInputString(act.fecha_fin)}
+                        </p>
+                      </div>
                     </div>
 
                     {isAdmin && (
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div
+                        className="flex items-center gap-2 shrink-0"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <select
                           defaultValue=""
                           onChange={(e) => {
@@ -717,6 +1048,19 @@ export default function ScrumWorkspace({
                   value={sprintNombre}
                   onChange={(e) => setSprintNombre(e.target.value)}
                   placeholder={`Ej. Sprint ${(proyectoDetalle.etapas?.length || 0) + 1}: Módulo Pagos`}
+                  className="w-full px-3 py-2 rounded-xl bg-[#14161E] border border-white/10 text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-300 mb-1">
+                  Meta del Sprint (Sprint goal) <span className="text-slate-500 font-normal">(Opcional)</span>
+                </label>
+                <input
+                  type="text"
+                  value={sprintMeta}
+                  onChange={(e) => setSprintMeta(e.target.value)}
+                  placeholder="Ej. Completar módulo de soldadura e inspección"
                   className="w-full px-3 py-2 rounded-xl bg-[#14161E] border border-white/10 text-white"
                 />
               </div>
@@ -840,6 +1184,19 @@ export default function ScrumWorkspace({
           </div>
         </div>
       )}
+
+      <TaskSlidePanel
+        task={selectedTask}
+        onClose={() => setSelectedTask(null)}
+        isAdmin={isAdmin}
+        etapas={proyectoDetalle?.etapas || []}
+        proyectoFechaInicio={proyectoDetalle?.fecha_inicio}
+        proyectoFechaFin={proyectoDetalle?.fecha_estimada_fin}
+        onSaved={(msg) => {
+          setToast({ type: 'success', message: msg });
+          onRefreshProyecto();
+        }}
+      />
 
       <ToastBanner toast={toast} onClose={() => setToast(null)} />
     </div>
