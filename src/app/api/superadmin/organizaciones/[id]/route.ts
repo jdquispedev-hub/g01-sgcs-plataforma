@@ -2,10 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
+import { RubroIndustria } from '@prisma/client';
 
 const actualizarOrgSchema = z.object({
   activo: z.boolean().optional(),
-  nombre: z.string().min(3).max(150).optional(),
+  nombre: z.string().min(3, 'El nombre debe tener al menos 3 caracteres').max(150).optional(),
+  rubro: z.nativeEnum(RubroIndustria).optional(),
 });
 
 export async function PATCH(
@@ -54,7 +56,11 @@ export async function PATCH(
     const orgActualizada = await prisma.$transaction(async (tx) => {
       const updated = await tx.organizacion.update({
         where: { id },
-        data: validation.data,
+        data: {
+          ...(validation.data.activo !== undefined ? { activo: validation.data.activo } : {}),
+          ...(validation.data.nombre !== undefined ? { nombre: validation.data.nombre.trim() } : {}),
+          ...(validation.data.rubro !== undefined ? { rubro: validation.data.rubro } : {}),
+        },
       });
 
       await tx.auditoriaLog.create({
@@ -63,8 +69,16 @@ export async function PATCH(
           accion: 'ESTADO_ORGANIZACION_MODIFICADO',
           entidad: 'ORGANIZACION',
           entidad_id: id,
-          datos_anteriores: { activo: organizacion.activo, nombre: organizacion.nombre },
-          datos_nuevos: { activo: updated.activo, nombre: updated.nombre },
+          datos_anteriores: {
+            activo: organizacion.activo,
+            nombre: organizacion.nombre,
+            rubro: organizacion.rubro,
+          },
+          datos_nuevos: {
+            activo: updated.activo,
+            nombre: updated.nombre,
+            rubro: updated.rubro,
+          },
         },
       });
 

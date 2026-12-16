@@ -29,6 +29,7 @@ import {
   Mail,
   User,
   X,
+  Edit3,
 } from 'lucide-react';
 
 interface OrganizacionData {
@@ -92,8 +93,54 @@ export default function SuperAdminPage() {
   const [modalError, setModalError] = useState<string | null>(null);
   const [feedbackMsg, setFeedbackMsg] = useState<{ tipo: 'success' | 'error'; texto: string } | null>(null);
 
-  // Estados de carga de acciones
+  // Estados de carga de acciones y edición
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+  const [editingOrg, setEditingOrg] = useState<OrganizacionData | null>(null);
+  const [editNombre, setEditNombre] = useState('');
+  const [editRubro, setEditRubro] = useState<'SOFTWARE' | 'VETERINARIA' | 'CONSTRUCCION' | 'OTRO'>('SOFTWARE');
+  const [editError, setEditError] = useState<string | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const handleOpenEditar = (org: OrganizacionData) => {
+    setEditingOrg(org);
+    setEditNombre(org.nombre);
+    setEditRubro(org.rubro);
+    setEditError(null);
+  };
+
+  const handleGuardarEdicion = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingOrg) return;
+    if (editNombre.trim().length < 3) {
+      setEditError('El nombre de la empresa debe tener al menos 3 caracteres.');
+      return;
+    }
+
+    setSavingEdit(true);
+    setEditError(null);
+    try {
+      const res = await fetch(`/api/superadmin/organizaciones/${editingOrg.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          nombre: editNombre.trim(),
+          rubro: editRubro,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setEditError(data.message || 'No se pudo actualizar la empresa');
+        return;
+      }
+      setEditingOrg(null);
+      setFeedbackMsg({ tipo: 'success', texto: data.message || 'Empresa actualizada correctamente' });
+      await loadData();
+    } catch {
+      setEditError('Error de conexión al actualizar la empresa.');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
 
   // Carga inicial de datos
   const loadData = async () => {
@@ -624,6 +671,16 @@ export default function SuperAdminPage() {
                       <span>Supervisar Entorno</span>
                     </button>
 
+                    {/* Botón Editar Empresa */}
+                    <button
+                      onClick={() => handleOpenEditar(org)}
+                      disabled={isActing}
+                      className="p-2 rounded-xl border border-white/10 text-slate-300 hover:bg-amber-500/15 hover:text-amber-300 hover:border-amber-500/30 transition"
+                      title="Editar nombre o rubro de la empresa"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+
                     {/* Toggle Activar / Suspender */}
                     {!isMaster && (
                       <button
@@ -821,6 +878,89 @@ export default function SuperAdminPage() {
           </div>
         )}
       </AnimatePresence>
+
+      {/* Modal: Editar Empresa Cliente */}
+      {editingOrg && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+          <div className="bg-[#1A1D25] rounded-2xl border border-white/10 shadow-2xl max-w-md w-full overflow-hidden">
+            <div className="p-5 bg-[#16181D] text-white flex items-center justify-between border-b border-white/10">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center border border-amber-500/20">
+                  <Edit3 className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-sm text-white">Editar Empresa Cliente</h3>
+                  <p className="text-[11px] text-slate-400">Actualiza la razón social o el rubro</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingOrg(null)}
+                className="p-1 rounded-lg hover:bg-white/10 text-slate-400 hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleGuardarEdicion} className="p-5 space-y-4 text-xs">
+              {editError && (
+                <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-200 font-semibold flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                  <span>{editError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="block font-bold text-slate-300 mb-1.5">
+                  Nombre de la Empresa <span className="text-amber-400">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  minLength={3}
+                  value={editNombre}
+                  onChange={(e) => setEditNombre(e.target.value)}
+                  className="w-full px-3.5 py-2.5 bg-[#14161E] border border-white/10 rounded-xl text-white font-semibold focus:outline-none focus:border-amber-400/50 transition"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold text-slate-300 mb-1.5">
+                  Rubro / Industria <span className="text-amber-400">*</span>
+                </label>
+                <select
+                  value={editRubro}
+                  onChange={(e) => setEditRubro(e.target.value as any)}
+                  className="w-full px-3.5 py-2.5 bg-[#14161E] border border-white/10 rounded-xl text-white font-semibold focus:outline-none focus:border-amber-400/50 transition cursor-pointer"
+                >
+                  <option value="SOFTWARE" className="bg-[#1A1D25]">Software & TI</option>
+                  <option value="CONSTRUCCION" className="bg-[#1A1D25]">Ingeniería & Construcción</option>
+                  <option value="VETERINARIA" className="bg-[#1A1D25]">Veterinaria & Salud</option>
+                  <option value="OTRO" className="bg-[#1A1D25]">Otro rubro</option>
+                </select>
+              </div>
+
+              <div className="pt-3 border-t border-white/10 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingOrg(null)}
+                  className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 font-bold"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-upt-gold to-amber-400 hover:brightness-110 text-slate-950 font-black transition disabled:opacity-50 flex items-center gap-1.5"
+                >
+                  {savingEdit && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>Guardar Cambios</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       <ConfirmDialog
         isOpen={Boolean(confirmToggleOrg)}
