@@ -299,12 +299,14 @@ export default function LineasBasePage() {
             <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto leading-relaxed">
               Aún no se ha establecido ninguna línea base. Para crear una, los artefactos del proyecto deben tener al menos una versión aprobada.
             </p>
-            <Link
-              href="/lineas-base/nueva"
-              className="mt-4 inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-upt-gold to-amber-400 text-slate-950 font-black text-xs shadow-md transition hover:brightness-110"
-            >
-              <Plus className="w-4 h-4 text-slate-950" /> Establecer la Primera Línea Base
-            </Link>
+            {canManage && (
+              <Link
+                href="/lineas-base/nueva"
+                className="mt-4 inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-gradient-to-r from-upt-gold to-amber-400 text-slate-950 font-black text-xs shadow-md transition hover:brightness-110"
+              >
+                <Plus className="w-4 h-4 text-slate-950" /> Establecer la Primera Línea Base
+              </Link>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">

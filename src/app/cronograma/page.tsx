@@ -67,6 +67,7 @@ export default function CronogramaPage() {
   const { data: dataMe } = useSWR('/api/auth/me', fetcher, { revalidateOnFocus: false });
   const currentUser = dataMe?.success && dataMe.data?.user ? dataMe.data.user : null;
   const isAdmin = currentUser?.rol === 'ADMINISTRADOR' || currentUser?.rol === 'SUPERADMIN';
+  const canManageBaselines = isAdmin || currentUser?.rol === 'APROBADOR';
   const { selectedProyectoId: globalProyectoId, setSelectedProyectoId: setGlobalProyectoId } =
     useActiveProject();
   const [proyectos, setProyectos] = useState<{ id: string; codigo: string; nombre: string }[]>([]);
@@ -363,14 +364,16 @@ export default function CronogramaPage() {
                 </span>
               )}
 
-              <button
-                type="button"
-                onClick={() => setModalCrearOpen(true)}
-                className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md active:scale-95"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>+ Nuevo Proyecto</span>
-              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setModalCrearOpen(true)}
+                  className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-md active:scale-95"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>+ Nuevo Proyecto</span>
+                </button>
+              )}
 
               <select
                 value={selectedProyectoId}
@@ -663,23 +666,25 @@ export default function CronogramaPage() {
                                           </span>
                                         </div>
 
-                                        <div className="flex items-center gap-1.5 bg-[#0F1115] px-3 py-1.5 rounded-xl border border-white/10">
-                                          <User className="w-3.5 h-3.5 text-slate-400" />
-                                          <select
-                                            value={act.responsable_id || ''}
-                                            onChange={(e) => handleAsignarUsuario(act.id, e.target.value)}
-                                            className="bg-transparent text-xs text-slate-200 font-semibold focus:outline-none cursor-pointer max-w-[160px] truncate"
-                                          >
-                                            <option value="" className="bg-[#14161E] text-slate-400">
-                                              -- Asignar a --
-                                            </option>
-                                            {usuarios.map((u) => (
-                                              <option key={u.id} value={u.id} className="bg-[#14161E] text-white">
-                                                {u.nombre_completo}
+                                        {isAdmin && (
+                                          <div className="flex items-center gap-1.5 bg-[#0F1115] px-3 py-1.5 rounded-xl border border-white/10">
+                                            <User className="w-3.5 h-3.5 text-slate-400" />
+                                            <select
+                                              value={act.responsable_id || ''}
+                                              onChange={(e) => handleAsignarUsuario(act.id, e.target.value)}
+                                              className="bg-transparent text-xs text-slate-200 font-semibold focus:outline-none cursor-pointer max-w-[160px] truncate"
+                                            >
+                                              <option value="" className="bg-[#14161E] text-slate-400">
+                                                -- Asignar a --
                                               </option>
-                                            ))}
-                                          </select>
-                                        </div>
+                                              {usuarios.map((u) => (
+                                                <option key={u.id} value={u.id} className="bg-[#14161E] text-white">
+                                                  {u.nombre_completo}
+                                                </option>
+                                              ))}
+                                            </select>
+                                          </div>
+                                        )}
                                       </div>
                                     </div>
                                   );
@@ -953,12 +958,14 @@ export default function CronogramaPage() {
                     </div>
                   </div>
 
-                  <Link
-                    href="/lineas-base/nueva"
-                    className="w-full mt-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 font-bold text-xs text-center border border-white/10 block transition"
-                  >
-                    + Congelar Hito
-                  </Link>
+                  {canManageBaselines && (
+                    <Link
+                      href="/lineas-base/nueva"
+                      className="w-full mt-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-200 font-bold text-xs text-center border border-white/10 block transition"
+                    >
+                      + Congelar Hito
+                    </Link>
+                  )}
                 </div>
 
                 {/* Columna 4: Nuevos Pedidos del Cliente / Cambios */}

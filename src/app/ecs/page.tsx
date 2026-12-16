@@ -605,15 +605,17 @@ export default function EcsPage() {
               >
                 Ver Todos
               </button>
-              <button
-                onClick={() => {
-                  generarCodigoSugerido();
-                  setModalOpen(true);
-                }}
-                className="px-5 py-2 rounded-xl bg-gradient-to-r from-upt-gold to-amber-400 hover:brightness-110 text-slate-950 font-bold text-xs shadow-xs transition"
-              >
-                + Registrar Entregable
-              </button>
+              {isAdmin && (
+                <button
+                  onClick={() => {
+                    generarCodigoSugerido();
+                    setModalOpen(true);
+                  }}
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-upt-gold to-amber-400 hover:brightness-110 text-slate-950 font-bold text-xs shadow-xs transition"
+                >
+                  + Registrar Entregable
+                </button>
+              )}
             </div>
           </div>
         ) : vista === 'LISTA' ? (

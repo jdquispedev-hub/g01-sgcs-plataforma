@@ -85,6 +85,7 @@ export default function AppSidebar({ user, onLogout }: AppSidebarProps) {
   }, []);
 
   const isAdmin = user?.rol === 'ADMINISTRADOR' || user?.rol === 'SUPERADMIN';
+  const canViewReports = isAdmin || user?.rol === 'APROBADOR';
 
   const activeMetodologia: MetodologiaProyecto = selectedProyecto?.metodologia || 'RUP';
   const isScrum = activeMetodologia === 'SCRUM';
@@ -125,11 +126,15 @@ export default function AppSidebar({ user, onLogout }: AppSidebarProps) {
       label: 'Trazabilidad',
       icon: Network,
     },
-    {
-      href: '/reportes',
-      label: 'Reportes',
-      icon: Printer,
-    },
+    ...(canViewReports
+      ? [
+          {
+            href: '/reportes',
+            label: 'Reportes',
+            icon: Printer,
+          },
+        ]
+      : []),
     {
       href: '/reuniones',
       label: isScrum ? 'Ceremonias' : 'Comités y Actas',

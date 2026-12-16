@@ -88,6 +88,7 @@ export default function ReunionesPage() {
   const [proyectos, setProyectos] = useState<ProyectoAux[]>([]);
   const [usuarios, setUsuarios] = useState<UsuarioAux[]>([]);
   const [currentUser, setCurrentUser] = useState<{ id?: string; email?: string; nombreCompleto?: string; rol?: string; rubro?: string; organizacionNombre?: string } | null>(null);
+  const canScheduleMeeting = ['SUPERADMIN', 'ADMINISTRADOR', 'APROBADOR'].includes(currentUser?.rol || '');
   const [soloMisReuniones, setSoloMisReuniones] = useState(false);
 
   const [search, setSearch] = useState('');
@@ -335,17 +336,19 @@ export default function ReunionesPage() {
               </button>
             </div>
 
-            <button
-              onClick={() => {
-                setFormFecha(toDateInputString(new Date()));
-                setModalOpen(true);
-              }}
-              className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 text-slate-950 font-bold text-xs sm:text-sm shadow-xs transition flex items-center gap-1.5 shrink-0 active:scale-95"
-            >
-              <Plus className="w-4 h-4 stroke-[3] text-slate-950" />
-              <span className="hidden sm:inline">Agendar Reunión</span>
-              <span className="sm:hidden font-bold">Agendar</span>
-            </button>
+            {canScheduleMeeting && (
+              <button
+                onClick={() => {
+                  setFormFecha(toDateInputString(new Date()));
+                  setModalOpen(true);
+                }}
+                className="px-3.5 py-1.5 sm:px-4 sm:py-2 rounded-xl bg-gradient-to-r from-amber-400 to-amber-500 hover:brightness-110 text-slate-950 font-bold text-xs sm:text-sm shadow-xs transition flex items-center gap-1.5 shrink-0 active:scale-95"
+              >
+                <Plus className="w-4 h-4 stroke-[3] text-slate-950" />
+                <span className="hidden sm:inline">Agendar Reunión</span>
+                <span className="sm:hidden font-bold">Agendar</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -528,8 +531,12 @@ export default function ReunionesPage() {
                     return (
                       <div
                         key={dayItem.dateStr}
-                        onClick={() => handleOpenDayModal(dayItem.dateStr)}
-                        className={`min-h-[110px] sm:min-h-[135px] p-1.5 sm:p-2 transition flex flex-col justify-between group cursor-pointer ${
+                        onClick={() => {
+                          if (canScheduleMeeting) handleOpenDayModal(dayItem.dateStr);
+                        }}
+                        className={`min-h-[110px] sm:min-h-[135px] p-1.5 sm:p-2 transition flex flex-col justify-between group ${
+                          canScheduleMeeting ? 'cursor-pointer' : ''
+                        } ${
                           !dayItem.isCurrentMonth
                             ? 'bg-[#12141A]/50 text-slate-600'
                             : isToday
