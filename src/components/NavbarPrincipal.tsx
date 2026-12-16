@@ -34,6 +34,7 @@ import {
 import GuiaFlujoModal from '@/components/GuiaFlujoModal';
 import CommandPalette from '@/components/CommandPalette';
 import { useSgcsTheme } from '@/components/ThemeProvider';
+import { useActiveProject } from '@/components/ProjectContext';
 import { ToastBanner, ToastState } from '@/components/UiFeedback';
 
 export interface NavbarUser {
@@ -131,6 +132,12 @@ export default function NavbarPrincipal({ user: userProp, onLogout, hideNavTabs 
   const [guiaModalOpen, setGuiaModalOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const { theme, toggleTheme } = useSgcsTheme();
+  const {
+    proyectos,
+    selectedProyectoId,
+    setSelectedProyectoId,
+    isLoading: proyectosLoading,
+  } = useActiveProject();
   const [dropdownHerramientas, setDropdownHerramientas] = useState(false);
 
   // Cache de sesión desde localStorage hidratado tras montar para evitar hydration mismatch SSR/Cliente
@@ -515,6 +522,32 @@ export default function NavbarPrincipal({ user: userProp, onLogout, hideNavTabs 
                 <p className="font-bold text-xs text-white truncate">{displayName || 'Usuario SGCS'}</p>
                 <span className="text-[10px] text-amber-300/80 block truncate">{displayRole}</span>
               </div>
+            </div>
+
+            {/* Selector de Proyecto Activo en Móvil */}
+            <div className="px-4 py-3 border-b border-white/10 bg-[#14161E] space-y-1.5">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
+                <FolderGit2 className="w-3.5 h-3.5 text-amber-400" />
+                <span>Proyecto Activo</span>
+              </label>
+              <select
+                disabled={proyectosLoading}
+                value={selectedProyectoId}
+                onChange={(e) => {
+                  setSelectedProyectoId(e.target.value);
+                  setMobileMenuOpen(false);
+                }}
+                className="w-full px-3 py-2 rounded-xl bg-[#1A1D25] border border-white/10 text-xs font-semibold text-white focus:outline-none focus:border-amber-400/50 transition cursor-pointer disabled:opacity-60"
+              >
+                <option value="" className="bg-[#1A1D25] text-white">
+                  Todos los proyectos
+                </option>
+                {proyectos.map((p) => (
+                  <option key={p.id} value={p.id} className="bg-[#1A1D25] text-white">
+                    {p.codigo} — {p.nombre} ({p.metodologia})
+                  </option>
+                ))}
+              </select>
             </div>
 
             {/* Lista de Enlaces en Móvil */}
