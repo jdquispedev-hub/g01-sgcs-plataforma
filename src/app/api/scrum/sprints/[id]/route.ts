@@ -26,9 +26,9 @@ export async function PATCH(
       return NextResponse.json({ success: false, message: 'No autenticado' }, { status: 401 });
     }
 
-    if (!['SUPERADMIN', 'ADMINISTRADOR'].includes(session.rol)) {
+    if (!['SUPERADMIN', 'ADMINISTRADOR', 'APROBADOR'].includes(session.rol)) {
       return NextResponse.json(
-        { success: false, message: 'Solo el Administrador puede editar Sprints' },
+        { success: false, message: 'No tienes permiso para editar Sprints' },
         { status: 403 }
       );
     }
@@ -58,6 +58,13 @@ export async function PATCH(
       return NextResponse.json({ success: false, message: 'Sprint no encontrado' }, { status: 404 });
     }
 
+    if ((sprint.descripcion || '').trim().startsWith('[CERRADO]')) {
+      return NextResponse.json(
+        { success: false, message: 'No se puede editar un Sprint que ya está cerrado' },
+        { status: 409 }
+      );
+    }
+
     const { nombre, descripcion, fecha_inicio, fecha_fin } = validation.data;
     const nextInicio = fecha_inicio ? new Date(fecha_inicio) : sprint.fecha_inicio;
     const nextFin = fecha_fin ? new Date(fecha_fin) : sprint.fecha_fin;
@@ -75,14 +82,39 @@ export async function PATCH(
       }
     }
 
-    const actualizado = await prisma.etapaProyecto.update({
-      where: { id: params.id },
-      data: {
-        ...(nombre !== undefined ? { nombre: nombre.trim() } : {}),
-        ...(descripcion !== undefined ? { descripcion: descripcion?.trim() || null } : {}),
-        ...(fecha_inicio !== undefined ? { fecha_inicio: nextInicio } : {}),
-        ...(fecha_fin !== undefined ? { fecha_fin: nextFin } : {}),
-      },
+    const actualizado = await prisma.$transaction(async (tx) => {
+      const updated = await tx.etapaProyecto.update({
+        where: { id: params.id },
+        data: {
+          ...(nombre !== undefined ? { nombre: nombre.trim() } : {}),
+          ...(descripcion !== undefined ? { descripcion: descripcion?.trim() || null } : {}),
+          ...(fecha_inicio !== undefined ? { fecha_inicio: nextInicio } : {}),
+          ...(fecha_fin !== undefined ? { fecha_fin: nextFin } : {}),
+        },
+      });
+
+      await tx.auditoriaLog.create({
+        data: {
+          usuario_id: session.userId,
+          accion: 'EDITAR_SPRINT',
+          entidad: 'ETAPA_PROYECTO',
+          entidad_id: updated.id,
+          datos_anteriores: {
+            nombre: sprint.nombre,
+            descripcion: sprint.descripcion,
+            fecha_inicio: sprint.fecha_inicio,
+            fecha_fin: sprint.fecha_fin,
+          },
+          datos_nuevos: {
+            nombre: updated.nombre,
+            descripcion: updated.descripcion,
+            fecha_inicio: updated.fecha_inicio,
+            fecha_fin: updated.fecha_fin,
+          },
+        },
+      });
+
+      return updated;
     });
 
     return NextResponse.json({

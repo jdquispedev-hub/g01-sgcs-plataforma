@@ -25,9 +25,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, message: 'No autenticado' }, { status: 401 });
     }
 
-    if (!['SUPERADMIN', 'ADMINISTRADOR'].includes(session.rol)) {
+    if (!['SUPERADMIN', 'ADMINISTRADOR', 'APROBADOR'].includes(session.rol)) {
       return NextResponse.json(
-        { success: false, message: 'Solo el Administrador puede crear nuevos Sprints' },
+        { success: false, message: 'No tienes permiso para crear nuevos Sprints' },
         { status: 403 }
       );
     }
@@ -60,6 +60,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, message: 'Proyecto no encontrado' }, { status: 404 });
     }
 
+    if (proyecto.metodologia !== 'SCRUM') {
+      return NextResponse.json(
+        { success: false, message: 'Solo se pueden crear Sprints en proyectos con metodología SCRUM' },
+        { status: 400 }
+      );
+    }
+
     const rangoError = validateWithinProjectRange({
       start: fecha_inicio,
       end: fecha_fin,
@@ -76,30 +83,34 @@ export async function POST(request: NextRequest) {
     const totalEtapas = await prisma.etapaProyecto.count({ where: { proyecto_id } });
     const nombreFinal = nombre?.trim() || `Sprint ${totalEtapas + 1}`;
 
-    const sprint = await prisma.etapaProyecto.create({
-      data: {
-        proyecto_id,
-        nombre: nombreFinal,
-        fase: FaseMetodologia.CONSTRUCCION,
-        orden: siguienteOrden,
-        fecha_inicio: new Date(fecha_inicio),
-        fecha_fin: new Date(fecha_fin),
-        descripcion: descripcion?.trim() || 'Sprint iterativo SCRUM',
-      },
-    });
-
-    await prisma.auditoriaLog.create({
-      data: {
-        usuario_id: session.userId,
-        accion: 'CREAR_SPRINT',
-        entidad: 'ETAPA_PROYECTO',
-        entidad_id: sprint.id,
-        datos_nuevos: {
-          nombre: sprint.nombre,
-          fecha_inicio: sprint.fecha_inicio,
-          fecha_fin: sprint.fecha_fin,
+    const sprint = await prisma.$transaction(async (tx) => {
+      const created = await tx.etapaProyecto.create({
+        data: {
+          proyecto_id,
+          nombre: nombreFinal,
+          fase: FaseMetodologia.SPRINT,
+          orden: siguienteOrden,
+          fecha_inicio: new Date(fecha_inicio),
+          fecha_fin: new Date(fecha_fin),
+          descripcion: descripcion?.trim() || 'Sprint iterativo SCRUM',
         },
-      },
+      });
+
+      await tx.auditoriaLog.create({
+        data: {
+          usuario_id: session.userId,
+          accion: 'CREAR_SPRINT',
+          entidad: 'ETAPA_PROYECTO',
+          entidad_id: created.id,
+          datos_nuevos: {
+            nombre: created.nombre,
+            fecha_inicio: created.fecha_inicio,
+            fecha_fin: created.fecha_fin,
+          },
+        },
+      });
+
+      return created;
     });
 
     return NextResponse.json(

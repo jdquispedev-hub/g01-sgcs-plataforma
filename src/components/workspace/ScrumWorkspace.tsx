@@ -96,7 +96,7 @@ export default function ScrumWorkspace({
 }: ScrumWorkspaceProps) {
   const { theme } = useSgcsTheme();
   const isLight = theme === 'light';
-  const isAdmin = user.rol === 'ADMINISTRADOR' || user.rol === 'SUPERADMIN';
+  const isAdmin = ['ADMINISTRADOR', 'SUPERADMIN', 'APROBADOR'].includes(user.rol);
 
   const [activeTab, setActiveTab] = useState<ScrumWorkspaceTab>(
     user.rol === 'SOLICITANTE' ? 'BANDEJA' : 'TABLERO'
@@ -334,10 +334,11 @@ export default function ScrumWorkspace({
     const ecsList = proyectoDetalle?.elementos_config || [];
 
     if (effectiveSprintFilter === 'TODOS') {
+      const firstOpenSprint = etapas.find((e: any) => !e.descripcion?.startsWith('[CERRADO]'));
       return {
         filteredEtapas: etapas,
         filteredElementosConfig: ecsList,
-        defaultEtapaId: etapas[0]?.id,
+        defaultEtapaId: firstOpenSprint?.id || etapas[0]?.id,
       };
     }
 
@@ -656,7 +657,7 @@ export default function ScrumWorkspace({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-bold text-white">Sprints del Proyecto</h3>
+                <h3 className={`text-sm font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>Sprints del Proyecto</h3>
                 <p className="text-[11px] text-slate-400">
                   Crea nuevos ciclos iterativos o cierra un Sprint moviendo las tareas pendientes al siguiente Sprint o al Backlog.
                 </p>
@@ -703,7 +704,9 @@ export default function ScrumWorkspace({
                       setDragOverSprintId(null);
                       if (!isAdmin || cerrado) return;
                       const actId = e.dataTransfer.getData('text/plain');
-                      if (actId) await handleAssignSprint(actId, etapa.id);
+                      if (!actId) return;
+                      const alreadyInSprint = acts.some((a: any) => a.id === actId);
+                      if (!alreadyInSprint) await handleAssignSprint(actId, etapa.id);
                     }}
                     className={`rounded-xl border transition-all overflow-hidden ${
                       dragOverSprintId === etapa.id
@@ -867,7 +870,9 @@ export default function ScrumWorkspace({
               setDragOverBacklog(false);
               if (!isAdmin) return;
               const actId = e.dataTransfer.getData('text/plain');
-              if (actId) await handleAssignSprint(actId, null);
+              if (!actId) return;
+              const alreadyInBacklog = backlogItems.some((a: any) => a.id === actId);
+              if (!alreadyInBacklog) await handleAssignSprint(actId, null);
             }}
             className={`rounded-2xl border p-4 sm:p-5 space-y-3 transition-all ${
               dragOverBacklog
@@ -879,7 +884,7 @@ export default function ScrumWorkspace({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-bold text-white">Product Backlog (Pendientes sin Sprint)</h3>
+                <h3 className={`text-sm font-bold ${isLight ? 'text-slate-900' : 'text-white'}`}>Product Backlog (Pendientes sin Sprint)</h3>
                 <p className="text-[11px] text-slate-400">
                   Tareas planificadas que aún no entran a un Sprint. Asígnalas a un Sprint cuando toque ejecutarlas.
                 </p>
@@ -891,7 +896,11 @@ export default function ScrumWorkspace({
                     setNuevaTareaBacklog(true);
                     setModalNuevaTareaOpen(true);
                   }}
-                  className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-bold text-xs border border-white/10 flex items-center gap-1.5 transition"
+                  className={`px-3 py-1.5 rounded-xl font-bold text-xs border flex items-center gap-1.5 transition ${
+                    isLight
+                      ? 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200'
+                      : 'bg-white/10 hover:bg-white/15 text-white border-white/10'
+                  }`}
                 >
                   <Plus className="w-3.5 h-3.5 text-emerald-400" />
                   <span>Agregar al Backlog</span>
@@ -947,7 +956,7 @@ export default function ScrumWorkspace({
                         <GripVertical className="w-4 h-4 text-slate-500 shrink-0 cursor-grab" />
                       )}
                       <div className="min-w-0">
-                        <p className="text-xs font-bold text-white truncate">{act.titulo}</p>
+                        <p className={`text-xs font-bold truncate ${isLight ? 'text-slate-900' : 'text-white'}`}>{act.titulo}</p>
                         <p className="text-[11px] text-slate-400 mt-0.5">
                           {act.responsable?.nombre_completo || 'Sin responsable'} •{' '}
                           {toDateInputString(act.fecha_inicio)} → {toDateInputString(act.fecha_fin)}
@@ -965,7 +974,11 @@ export default function ScrumWorkspace({
                           onChange={(e) => {
                             if (e.target.value) handleAssignSprint(act.id, e.target.value);
                           }}
-                          className="px-2.5 py-1.5 rounded-lg bg-[#1A1D25] border border-white/10 text-[11px] font-semibold text-white cursor-pointer"
+                          className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer ${
+                            isLight
+                              ? 'bg-white border-slate-200 text-slate-800'
+                              : 'bg-[#1A1D25] border-white/10 text-white'
+                          }`}
                         >
                           <option value="" disabled>
                             Mover a Sprint...
@@ -1189,6 +1202,7 @@ export default function ScrumWorkspace({
         task={selectedTask}
         onClose={() => setSelectedTask(null)}
         isAdmin={isAdmin}
+        currentUserId={user.userId}
         etapas={proyectoDetalle?.etapas || []}
         proyectoFechaInicio={proyectoDetalle?.fecha_inicio}
         proyectoFechaFin={proyectoDetalle?.fecha_estimada_fin}

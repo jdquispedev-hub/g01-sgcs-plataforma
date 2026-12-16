@@ -29,6 +29,7 @@ interface TaskSlidePanelProps {
   task: TaskPanelData | null;
   onClose: () => void;
   isAdmin: boolean;
+  currentUserId?: string;
   etapas: WorkspaceEtapa[];
   proyectoFechaInicio?: string | Date | null;
   proyectoFechaFin?: string | Date | null;
@@ -39,6 +40,7 @@ export default function TaskSlidePanel({
   task,
   onClose,
   isAdmin,
+  currentUserId,
   etapas,
   proyectoFechaInicio,
   proyectoFechaFin,
@@ -211,14 +213,16 @@ export default function TaskSlidePanel({
                 Estado
               </label>
               <select
+                disabled={!isAdmin && !(currentUserId && (task.responsable_id === currentUserId || task.responsable?.id === currentUserId))}
                 value={estado}
                 onChange={(e) => setEstado(e.target.value)}
-                className={inputClass}
+                className={`${inputClass} disabled:opacity-70`}
               >
                 <option value="PENDIENTE_ACEPTACION">Por Iniciar</option>
                 <option value="ACEPTADA">Aceptada (En Progreso)</option>
                 <option value="EN_PROGRESO">En Progreso</option>
                 <option value="COMPLETADA">Completada</option>
+                <option value="RECHAZADA">Rechazada</option>
               </select>
             </div>
 
@@ -235,10 +239,10 @@ export default function TaskSlidePanel({
               >
                 <option value="">Backlog (Sin Sprint)</option>
                 {etapas
-                  .filter((et: any) => !et.descripcion?.startsWith('[CERRADO]'))
-                  .map((et) => (
-                    <option key={et.id} value={et.id}>
-                      {et.nombre}
+                  .filter((et: any) => !et.descripcion?.startsWith('[CERRADO]') || et.id === etapaId)
+                  .map((et: any) => (
+                    <option key={et.id} value={et.id} disabled={Boolean(et.descripcion?.startsWith('[CERRADO]'))}>
+                      {et.nombre}{et.descripcion?.startsWith('[CERRADO]') ? ' (Cerrado)' : ''}
                     </option>
                   ))}
               </select>
@@ -309,10 +313,11 @@ export default function TaskSlidePanel({
             </label>
             <textarea
               rows={5}
+              disabled={!isAdmin && !(currentUserId && (task.responsable_id === currentUserId || task.responsable?.id === currentUserId))}
               value={descripcion}
               onChange={(e) => setDescripcion(e.target.value)}
               placeholder="Detalla criterios de aceptación, alcance o notas de avance..."
-              className={inputClass}
+              className={`${inputClass} disabled:opacity-70`}
             />
           </div>
 
@@ -332,18 +337,20 @@ export default function TaskSlidePanel({
             >
               Cancelar
             </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className={`px-5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition disabled:opacity-50 ${
-                isLight
-                  ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                  : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
-              }`}
-            >
-              {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-              <span>Guardar Cambios</span>
-            </button>
+            {(isAdmin || (currentUserId && (task.responsable_id === currentUserId || task.responsable?.id === currentUserId))) && (
+              <button
+                type="submit"
+                disabled={saving}
+                className={`px-5 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 transition disabled:opacity-50 ${
+                  isLight
+                    ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                    : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                }`}
+              >
+                {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>Guardar Cambios</span>
+              </button>
+            )}
           </div>
         </form>
       </div>

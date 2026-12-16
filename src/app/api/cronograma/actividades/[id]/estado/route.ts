@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 const actualizarTareaSchema = z.object({
   estado_asignacion: z
-    .enum(['PENDIENTE_ACEPTACION', 'ACEPTADA', 'EN_PROGRESO', 'COMPLETADA'])
+    .enum(['PENDIENTE_ACEPTACION', 'ACEPTADA', 'EN_PROGRESO', 'COMPLETADA', 'RECHAZADA'])
     .optional(),
   etapa_id: z.string().uuid().nullable().optional(),
   titulo: z.string().min(3, 'El título debe tener al menos 3 caracteres').max(200).optional(),
@@ -82,24 +82,24 @@ export async function PATCH(
       return NextResponse.json({ success: false, message: 'Actividad no encontrada' }, { status: 404 });
     }
 
-    const esAdmin = ['SUPERADMIN', 'ADMINISTRADOR'].includes(session.rol);
+    const esManager = ['SUPERADMIN', 'ADMINISTRADOR', 'APROBADOR'].includes(session.rol);
     const esAsignado = actividad.responsable_id === session.userId;
 
-    const tocaCamposAdmin =
+    const tocaCamposGestion =
       etapa_id !== undefined ||
       responsable_id !== undefined ||
       titulo !== undefined ||
       fecha_inicio !== undefined ||
       fecha_fin !== undefined;
 
-    if (tocaCamposAdmin && !esAdmin) {
+    if (tocaCamposGestion && !esManager) {
       return NextResponse.json(
-        { success: false, message: 'Solo el Administrador puede editar asignación, Sprint o fechas' },
+        { success: false, message: 'Solo un Administrador o Aprobador puede editar asignación, Sprint o fechas' },
         { status: 403 }
       );
     }
 
-    if ((estado_asignacion !== undefined || descripcion !== undefined) && !esAdmin && !esAsignado) {
+    if ((estado_asignacion !== undefined || descripcion !== undefined) && !esManager && !esAsignado) {
       return NextResponse.json(
         { success: false, message: 'No tienes permiso para actualizar esta tarea' },
         { status: 403 }
@@ -109,11 +109,17 @@ export async function PATCH(
     if (etapa_id) {
       const etapaDestino = await prisma.etapaProyecto.findFirst({
         where: { id: etapa_id, proyecto_id: actividad.proyecto_id },
-        select: { id: true },
+        select: { id: true, descripcion: true },
       });
       if (!etapaDestino) {
         return NextResponse.json(
           { success: false, message: 'El Sprint o etapa destino no pertenece al proyecto' },
+          { status: 400 }
+        );
+      }
+      if ((etapaDestino.descripcion || '').trim().startsWith('[CERRADO]')) {
+        return NextResponse.json(
+          { success: false, message: 'No se pueden asignar tareas a un Sprint cerrado' },
           { status: 400 }
         );
       }
@@ -135,38 +141,48 @@ export async function PATCH(
       }
     }
 
-    const actualizada = await prisma.actividadCronograma.update({
-      where: { id: params.id },
-      data: {
-        ...(estado_asignacion !== undefined
-          ? { estado_asignacion: estado_asignacion as EstadoAsignacion }
-          : {}),
-        ...(etapa_id !== undefined ? { etapa_id } : {}),
-        ...(titulo !== undefined ? { titulo: titulo.trim() } : {}),
-        ...(descripcion !== undefined ? { descripcion: descripcion?.trim() || null } : {}),
-        ...(responsable_id !== undefined ? { responsable_id } : {}),
-        ...(fecha_inicio !== undefined ? { fecha_inicio: nextInicio } : {}),
-        ...(fecha_fin !== undefined ? { fecha_fin: nextFin } : {}),
-      },
-    });
+    const actualizada = await prisma.$transaction(async (tx) => {
+      const updated = await tx.actividadCronograma.update({
+        where: { id: params.id },
+        data: {
+          ...(estado_asignacion !== undefined
+            ? { estado_asignacion: estado_asignacion as EstadoAsignacion }
+            : {}),
+          ...(etapa_id !== undefined ? { etapa_id } : {}),
+          ...(titulo !== undefined ? { titulo: titulo.trim() } : {}),
+          ...(descripcion !== undefined ? { descripcion: descripcion?.trim() || null } : {}),
+          ...(responsable_id !== undefined ? { responsable_id } : {}),
+          ...(fecha_inicio !== undefined ? { fecha_inicio: nextInicio } : {}),
+          ...(fecha_fin !== undefined ? { fecha_fin: nextFin } : {}),
+        },
+      });
 
-    await prisma.auditoriaLog.create({
-      data: {
-        usuario_id: session.userId,
-        accion: 'ACTUALIZAR_TAREA_SCRUM',
-        entidad: 'ACTIVIDAD_CRONOGRAMA',
-        entidad_id: actualizada.id,
-        datos_anteriores: {
-          estado_asignacion: actividad.estado_asignacion,
-          etapa_id: actividad.etapa_id,
-          titulo: actividad.titulo,
+      await tx.auditoriaLog.create({
+        data: {
+          usuario_id: session.userId,
+          accion: 'ACTUALIZAR_TAREA_SCRUM',
+          entidad: 'ACTIVIDAD_CRONOGRAMA',
+          entidad_id: updated.id,
+          datos_anteriores: {
+            estado_asignacion: actividad.estado_asignacion,
+            etapa_id: actividad.etapa_id,
+            titulo: actividad.titulo,
+            responsable_id: actividad.responsable_id,
+            fecha_inicio: actividad.fecha_inicio,
+            fecha_fin: actividad.fecha_fin,
+          },
+          datos_nuevos: {
+            estado_asignacion: updated.estado_asignacion,
+            etapa_id: updated.etapa_id,
+            titulo: updated.titulo,
+            responsable_id: updated.responsable_id,
+            fecha_inicio: updated.fecha_inicio,
+            fecha_fin: updated.fecha_fin,
+          },
         },
-        datos_nuevos: {
-          estado_asignacion: actualizada.estado_asignacion,
-          etapa_id: actualizada.etapa_id,
-          titulo: actualizada.titulo,
-        },
-      },
+      });
+
+      return updated;
     });
 
     return NextResponse.json({

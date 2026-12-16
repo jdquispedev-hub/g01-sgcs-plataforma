@@ -263,7 +263,7 @@ export default function JiraBoardView({
     });
 
     return list;
-  }, [etapas, elementosConfig, metodologia]);
+  }, [etapas, elementosConfig, metodologia, enableQuickMove]);
 
   // Avatares únicos para el filtro rápido estilo Jira
   const teamMembers = useMemo(() => {
@@ -451,6 +451,8 @@ export default function JiraBoardView({
                 if (!enableQuickMove || !onMoveActividadEstado || col.id === 'EN_DICTAMEN') return;
                 const actId = e.dataTransfer.getData('text/plain');
                 if (!actId) return;
+                const droppedCard = cards.find((c) => c.actividadId === actId);
+                if (droppedCard?.column === col.id) return;
                 const targetEstado =
                   col.id === 'POR_INICIAR'
                     ? 'PENDIENTE_ACEPTACION'

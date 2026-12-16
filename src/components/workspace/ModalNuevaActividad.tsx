@@ -185,11 +185,13 @@ export default function ModalNuevaActividad({
                 }`}
               >
                 {allowBacklog && <option value="">Backlog (Sin Sprint asignado)</option>}
-                {etapas.map((et) => (
-                  <option key={et.id} value={et.id}>
-                    {et.nombre} ({et.fase})
-                  </option>
-                ))}
+                {etapas
+                  .filter((et) => !(et as any).descripcion?.startsWith('[CERRADO]'))
+                  .map((et) => (
+                    <option key={et.id} value={et.id}>
+                      {et.nombre} ({et.fase})
+                    </option>
+                  ))}
               </select>
             </div>
           )}

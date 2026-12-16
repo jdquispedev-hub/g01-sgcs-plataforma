@@ -23,9 +23,9 @@ export async function POST(
       return NextResponse.json({ success: false, message: 'No autenticado' }, { status: 401 });
     }
 
-    if (!['SUPERADMIN', 'ADMINISTRADOR'].includes(session.rol)) {
+    if (!['SUPERADMIN', 'ADMINISTRADOR', 'APROBADOR'].includes(session.rol)) {
       return NextResponse.json(
-        { success: false, message: 'Solo el Administrador puede cerrar un Sprint' },
+        { success: false, message: 'No tienes permiso para cerrar un Sprint' },
         { status: 403 }
       );
     }
@@ -50,6 +50,13 @@ export async function POST(
       return NextResponse.json({ success: false, message: 'Sprint no encontrado' }, { status: 404 });
     }
 
+    if ((sprint.descripcion || '').trim().startsWith('[CERRADO]')) {
+      return NextResponse.json(
+        { success: false, message: 'Este Sprint ya fue cerrado anteriormente' },
+        { status: 409 }
+      );
+    }
+
     const targetEtapaId = validation.data.target_etapa_id ?? null;
 
     if (targetEtapaId) {
@@ -65,6 +72,12 @@ export async function POST(
       if (!destino) {
         return NextResponse.json(
           { success: false, message: 'El Sprint destino no pertenece a este proyecto' },
+          { status: 400 }
+        );
+      }
+      if ((destino.descripcion || '').trim().startsWith('[CERRADO]')) {
+        return NextResponse.json(
+          { success: false, message: 'No puedes mover tareas pendientes a un Sprint que ya está cerrado' },
           { status: 400 }
         );
       }
