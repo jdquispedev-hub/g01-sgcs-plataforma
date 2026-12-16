@@ -52,6 +52,190 @@ interface PaginationData {
   totalPages: number;
 }
 
+const ACCION_LABELS: Record<string, string> = {
+  INICIO_SESION: 'Inicio de sesión',
+  CIERRE_SESION: 'Cierre de sesión',
+  CREAR_USUARIO: 'Registro de colaborador',
+  ACTUALIZAR_USUARIO: 'Edición de colaborador',
+  EDITAR_USUARIO: 'Edición de colaborador',
+  CREAR_PROYECTO: 'Creación de proyecto',
+  CREAR_ECS: 'Registro de entregable',
+  ACTUALIZAR_ECS: 'Edición de entregable',
+  REGISTRAR_VERSION: 'Entrega de versión',
+  APROBAR_VERSION: 'Aprobación de versión',
+  RECHAZAR_VERSION: 'Rechazo de versión',
+  ESTABLECER_LINEA_BASE: 'Congelamiento de línea base',
+  CREAR_SOLICITUD_CAMBIO: 'Nueva solicitud de cambio (RFC)',
+  EVALUAR_CAMBIO: 'Evaluación de impacto (RFC)',
+  RESOLVER_CAMBIO: 'Resolución de RFC',
+  APROBAR_CAMBIO: 'Aprobación de RFC',
+  RECHAZAR_CAMBIO: 'Rechazo de RFC',
+  IMPLEMENTAR_CAMBIO_ECS: 'Implementación de RFC',
+  CREAR_ACTIVIDAD_CRONOGRAMA: 'Nueva tarea en cronograma',
+  ACEPTAR_ACTIVIDAD_CRONOGRAMA: 'Aceptación de tarea asignada',
+  RECHAZAR_ACTIVIDAD_CRONOGRAMA: 'Rechazo de tarea asignada',
+  ACTUALIZAR_TAREA_SCRUM: 'Actualización de tarea',
+  CREAR_SPRINT: 'Creación de Sprint',
+  EDITAR_SPRINT: 'Edición de Sprint',
+  CERRAR_SPRINT: 'Cierre de Sprint',
+  CREAR_REUNION: 'Registro de reunión / acta',
+  CREAR_REPORTE_DIARIO: 'Registro en bitácora',
+};
+
+const ENTIDAD_LABELS: Record<string, string> = {
+  USUARIO: 'Usuario',
+  PROYECTO: 'Proyecto',
+  ECS: 'Entregable',
+  VERSION_ECS: 'Versión de entregable',
+  LINEA_BASE: 'Línea Base',
+  SOLICITUD_CAMBIO: 'Solicitud de Cambio (RFC)',
+  ACTIVIDAD_CRONOGRAMA: 'Actividad / Tarea',
+  ETAPA_PROYECTO: 'Sprint / Etapa',
+  REUNION_PROYECTO: 'Reunión / Acta',
+  REPORTE_DIARIO: 'Bitácora diaria',
+};
+
+const CAMPO_LABELS: Record<string, string> = {
+  titulo: 'Título',
+  nombre: 'Nombre',
+  nombre_completo: 'Nombre completo',
+  codigo: 'Código',
+  ecs_codigo: 'Código de entregable',
+  numero_version: 'Versión',
+  version_numero: 'Versión',
+  estado: 'Estado',
+  estado_asignacion: 'Estado de tarea',
+  tipo: 'Tipo',
+  rol: 'Rol',
+  cargo: 'Cargo',
+  email: 'Correo electrónico',
+  cliente: 'Cliente',
+  descripcion: 'Descripción',
+  justificacion: 'Justificación',
+  observaciones: 'Observaciones',
+  impacto: 'Nivel de impacto',
+  motivo: 'Motivo',
+  motivo_rechazo: 'Motivo de rechazo',
+  fecha_inicio: 'Fecha de inicio',
+  fecha_fin: 'Fecha límite',
+  fecha_aprobacion: 'Fecha de aprobación',
+  sprint: 'Sprint',
+  destino: 'Destino',
+  tareas_movidas: 'Tareas movidas',
+  versiones_congeladas: 'Versiones congeladas',
+  cierre_automatico_por_aprobacion: 'Cierre automático',
+};
+
+const VALOR_LABELS: Record<string, string> = {
+  PENDIENTE_ACEPTACION: 'Pendiente de aceptación',
+  ACEPTADA: 'Aceptada',
+  EN_PROGRESO: 'En progreso',
+  COMPLETADA: 'Completada',
+  RECHAZADA: 'Rechazada',
+  PENDIENTE: 'Pendiente de revisión',
+  APROBADA: 'Aprobada',
+  PENDIENTE_EVALUACION: 'Pendiente de evaluación',
+  EN_EVALUACION: 'En evaluación',
+  IMPLEMENTADA: 'Implementada',
+  VIGENTE: 'Vigente',
+  OBSOLETA: 'Obsoleta',
+  BAJO: 'Bajo',
+  MEDIO: 'Medio',
+  ALTO: 'Alto',
+  CRITICO: 'Crítico',
+  ADMINISTRADOR: 'Administrador / Jefe',
+  APROBADOR: 'Aprobador',
+  SOLICITANTE: 'Solicitante / Colaborador',
+  SUPERADMIN: 'Super Administrador',
+  BACKLOG: 'Backlog (Sin Sprint)',
+};
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function formatAccion(accion: string): string {
+  if (ACCION_LABELS[accion]) return ACCION_LABELS[accion];
+  return accion
+    .toLowerCase()
+    .replace(/_/g, ' ')
+    .replace(/^\w/, (c) => c.toUpperCase());
+}
+
+function formatEntidad(entidad: string): string {
+  if (ENTIDAD_LABELS[entidad]) return ENTIDAD_LABELS[entidad];
+  return entidad
+    .toLowerCase()
+    .replace(/_/g, ' ')
+    .replace(/^\w/, (c) => c.toUpperCase());
+}
+
+function formatValorLegible(valor: unknown): string {
+  if (valor === null || valor === undefined || valor === '') return 'Sin especificar';
+  if (typeof valor === 'boolean') return valor ? 'Sí' : 'No';
+  if (typeof valor === 'number') return String(valor);
+  if (Array.isArray(valor)) {
+    return valor.length === 0 ? 'Ninguno' : `${valor.length} elemento(s)`;
+  }
+  if (typeof valor === 'object') return JSON.stringify(valor);
+
+  const str = String(valor);
+  if (VALOR_LABELS[str]) return VALOR_LABELS[str];
+  if (UUID_REGEX.test(str)) return `Ref. ${str.slice(0, 8)}`;
+
+  // Formatear fechas ISO legibles
+  if (/^\d{4}-\d{2}-\d{2}(T.*)?$/.test(str)) {
+    const d = new Date(str);
+    if (!Number.isNaN(d.getTime())) {
+      return d.toLocaleDateString('es-PE', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      });
+    }
+  }
+  return str;
+}
+
+function getResumenEntidad(log: LogItem): string {
+  const n = (log.datos_nuevos || {}) as Record<string, any>;
+  const a = (log.datos_anteriores || {}) as Record<string, any>;
+  const label =
+    n.titulo ||
+    n.nombre ||
+    n.nombre_completo ||
+    n.sprint ||
+    (n.ecs_codigo && n.numero_version ? `${n.ecs_codigo} (v${n.numero_version})` : null) ||
+    n.codigo ||
+    n.email ||
+    a.titulo ||
+    a.nombre ||
+    a.codigo ||
+    (log.entidad === 'USUARIO' && log.usuario?.nombre_completo) ||
+    null;
+
+  return label ? String(label) : `Registro ${log.entidad_id.slice(0, 8)}`;
+}
+
+function getCamposLegibles(obj: any): Array<{ key: string; label: string; value: string; raw: unknown }> {
+  if (!obj || typeof obj !== 'object') return [];
+  return Object.entries(obj)
+    .filter(([key, val]) => {
+      if (val === undefined) return false;
+      // Ocultar IDs técnicos UUID salvo que no haya otros datos
+      if (key.endsWith('_id') && typeof val === 'string' && UUID_REGEX.test(val)) return false;
+      return true;
+    })
+    .map(([key, val]) => ({
+      key,
+      label:
+        CAMPO_LABELS[key] ||
+        key
+          .replace(/_/g, ' ')
+          .replace(/^\w/, (c) => c.toUpperCase()),
+      value: formatValorLegible(val),
+      raw: val,
+    }));
+}
+
 export default function AuditoriaPage() {
   const [logs, setLogs] = useState<LogItem[]>([]);
   const [pagination, setPagination] = useState<PaginationData>({
@@ -259,17 +443,22 @@ export default function AuditoriaPage() {
                         {log.usuario ? log.usuario.nombre_completo : 'Sistema / Automático'}
                       </td>
                       <td className="py-3 px-4">
-                        <span className="text-[10px] font-semibold text-slate-400 uppercase">
-                          {log.usuario?.rol || 'SYSTEM'}
+                        <span className="text-[11px] font-semibold text-slate-300">
+                          {VALOR_LABELS[log.usuario?.rol || ''] || log.usuario?.rol || 'Sistema'}
                         </span>
                       </td>
                       <td className="py-3 px-4">
-                        <span className={`inline-flex items-center text-[10px] font-bold px-2 py-0.5 rounded-full border ${getBadgeAccion(log.accion)}`}>
-                          {log.accion}
+                        <span className={`inline-flex items-center text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${getBadgeAccion(log.accion)}`}>
+                          {formatAccion(log.accion)}
                         </span>
                       </td>
-                      <td className="py-3 px-4 font-mono font-medium text-amber-300">
-                        {log.entidad}: <span className="text-slate-400 font-normal">{log.entidad_id.slice(0, 8)}...</span>
+                      <td className="py-3 px-4">
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-amber-300 block">
+                          {formatEntidad(log.entidad)}
+                        </span>
+                        <span className="text-xs text-slate-200 font-medium truncate block max-w-[240px]">
+                          {getResumenEntidad(log)}
+                        </span>
                       </td>
                       <td className="py-3 px-4 text-right">
                         <button
@@ -332,49 +521,126 @@ export default function AuditoriaPage() {
               </button>
             </div>
 
-            <div className="space-y-3 overflow-y-auto pr-1 flex-1 text-xs">
-              <div className="grid grid-cols-2 gap-2 bg-[#14161E] p-3 rounded-xl border border-white/10">
+            <div className="space-y-4 overflow-y-auto pr-1 flex-1 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#14161E] p-3.5 rounded-xl border border-white/10">
                 <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Acción</span>
-                  <span className="font-bold text-white">{selectedLog.accion}</span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Acción realizada</span>
+                  <span className="font-bold text-white">{formatAccion(selectedLog.accion)}</span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Entidad</span>
-                  <span className="font-mono font-bold text-amber-300">{selectedLog.entidad}</span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Elemento afectado</span>
+                  <span className="font-bold text-amber-300">
+                    {formatEntidad(selectedLog.entidad)} — {getResumenEntidad(selectedLog)}
+                  </span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Usuario</span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Usuario responsable</span>
                   <span className="font-semibold text-white">
-                    {selectedLog.usuario?.nombre_completo || 'Sistema'}
+                    {selectedLog.usuario?.nombre_completo || 'Sistema automático'}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">IP de Origen</span>
-                  <span className="font-mono text-slate-300">{selectedLog.ip_address || '127.0.0.1'}</span>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Fecha y origen</span>
+                  <span className="text-slate-300">
+                    {new Date(selectedLog.created_at).toLocaleString('es-PE')} • IP {selectedLog.ip_address || '127.0.0.1'}
+                  </span>
                 </div>
               </div>
 
-              {/* Datos Nuevos / Payload */}
-              <div>
-                <span className="text-[11px] font-bold text-slate-300 uppercase tracking-wider block mb-1">
-                  Datos Nuevos / Modificados:
-                </span>
-                <pre className="bg-[#14161E] text-emerald-400 p-4 rounded-xl font-mono text-[11px] overflow-x-auto border border-white/10">
-                  {JSON.stringify(selectedLog.datos_nuevos, null, 2)}
-                </pre>
-              </div>
+              {/* Comparación legible Antes -> Ahora si existen datos anteriores */}
+              {selectedLog.datos_anteriores ? (() => {
+                const camposNuevos = getCamposLegibles(selectedLog.datos_nuevos);
+                const antMap = new Map(
+                  getCamposLegibles(selectedLog.datos_anteriores).map((c) => [c.key, c])
+                );
+                const keys = Array.from(
+                  new Set([...camposNuevos.map((c) => c.key), ...Array.from(antMap.keys())])
+                );
+                const filas = keys.map((key) => {
+                  const nuevo = camposNuevos.find((c) => c.key === key);
+                  const anterior = antMap.get(key);
+                  return {
+                    key,
+                    label: nuevo?.label || anterior?.label || key,
+                    antes: anterior?.value ?? '—',
+                    ahora: nuevo?.value ?? '—',
+                    cambio: (anterior?.value ?? '—') !== (nuevo?.value ?? '—'),
+                  };
+                });
 
-              {/* Datos Anteriores si existen */}
-              {selectedLog.datos_anteriores && (
-                <div>
-                  <span className="text-[11px] font-bold text-slate-300 uppercase tracking-wider block mb-1">
-                    Datos Anteriores (Pre-modificación):
+                return (
+                  <div className="space-y-2">
+                    <span className="text-[11px] font-bold text-slate-300 uppercase tracking-wider block">
+                      Cambios realizados:
+                    </span>
+                    <div className="rounded-xl border border-white/10 overflow-hidden bg-[#14161E]">
+                      <table className="w-full text-left border-collapse text-xs">
+                        <thead>
+                          <tr className="border-b border-white/10 text-[10px] uppercase text-slate-400 bg-white/[0.03]">
+                            <th className="py-2 px-3">Campo</th>
+                            <th className="py-2 px-3">Valor anterior</th>
+                            <th className="py-2 px-3">Valor nuevo</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-white/5">
+                          {filas.map((f) => (
+                            <tr key={f.key} className={f.cambio ? 'bg-emerald-500/5' : ''}>
+                              <td className="py-2 px-3 font-semibold text-slate-300">{f.label}</td>
+                              <td className="py-2 px-3 text-slate-400">{f.antes}</td>
+                              <td className={`py-2 px-3 font-semibold ${f.cambio ? 'text-emerald-300' : 'text-slate-200'}`}>
+                                {f.ahora}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })() : (
+                <div className="space-y-2">
+                  <span className="text-[11px] font-bold text-slate-300 uppercase tracking-wider block">
+                    Detalles de la operación:
                   </span>
-                  <pre className="bg-[#14161E] text-amber-300 p-4 rounded-xl font-mono text-[11px] overflow-x-auto border border-white/10">
-                    {JSON.stringify(selectedLog.datos_anteriores, null, 2)}
-                  </pre>
+                  {(() => {
+                    const campos = getCamposLegibles(selectedLog.datos_nuevos);
+                    if (campos.length === 0) {
+                      return (
+                        <div className="bg-[#14161E] p-3.5 rounded-xl border border-white/10 text-slate-400">
+                          Operación registrada correctamente sin campos adicionales.
+                        </div>
+                      );
+                    }
+                    return (
+                      <div className="bg-[#14161E] rounded-xl border border-white/10 divide-y divide-white/5">
+                        {campos.map((c) => (
+                          <div key={c.key} className="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                            <span className="text-slate-400 font-semibold">{c.label}</span>
+                            <span className="text-slate-100 font-medium sm:text-right">{c.value}</span>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
+
+              {/* Detalle técnico opcional (colapsado por defecto) */}
+              <details className="pt-1">
+                <summary className="text-[11px] font-semibold text-slate-500 hover:text-slate-300 cursor-pointer select-none">
+                  Ver datos técnicos (JSON)
+                </summary>
+                <div className="mt-2 space-y-2">
+                  <pre className="bg-[#14161E] text-emerald-400 p-3 rounded-xl font-mono text-[11px] overflow-x-auto border border-white/10">
+                    {JSON.stringify(selectedLog.datos_nuevos, null, 2)}
+                  </pre>
+                  {selectedLog.datos_anteriores && (
+                    <pre className="bg-[#14161E] text-amber-300 p-3 rounded-xl font-mono text-[11px] overflow-x-auto border border-white/10">
+                      {JSON.stringify(selectedLog.datos_anteriores, null, 2)}
+                    </pre>
+                  )}
+                </div>
+              </details>
             </div>
 
             <div className="pt-3 border-t border-white/10 flex justify-end">
