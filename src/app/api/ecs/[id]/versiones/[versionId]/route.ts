@@ -58,6 +58,16 @@ export async function PATCH(
       return NextResponse.json({ success: false, message: 'Versión no encontrada' }, { status: 404 });
     }
 
+    if (version.estado !== 'PENDIENTE') {
+      return NextResponse.json(
+        {
+          success: false,
+          message: `Esta versión ya fue dictaminada (${version.estado}) y no puede modificarse.`,
+        },
+        { status: 409 }
+      );
+    }
+
     const nuevoEstado = validation.data.decision === 'APROBAR' ? 'APROBADA' : 'RECHAZADA';
 
     // Transacción ACID (RNF-08, RNF-10)
@@ -90,10 +100,10 @@ export async function PATCH(
         },
       });
 
-      // Si la versión fue aprobada y existía un RFC aprobado abierto para este ECS,
-      // cerrarlo automáticamente como IMPLEMENTADA para volver a congelar la Línea Base.
+      // Si la versión fue aprobada y existían RFCs aprobados abiertos para este ECS,
+      // cerrarlos automáticamente como IMPLEMENTADA para volver a congelar la Línea Base.
       if (nuevoEstado === 'APROBADA') {
-        const rfcAbierto = await tx.solicitudCambio.findFirst({
+        const rfcsAbiertos = await tx.solicitudCambio.findMany({
           where: {
             ecs_id: params.id,
             estado: EstadoCambio.APROBADA,
@@ -101,31 +111,34 @@ export async function PATCH(
           orderBy: { fecha_resolucion: 'desc' },
         });
 
-        if (rfcAbierto) {
-          await tx.solicitudCambio.update({
-            where: { id: rfcAbierto.id },
+        if (rfcsAbiertos.length > 0) {
+          const ahora = new Date();
+          await tx.solicitudCambio.updateMany({
+            where: {
+              id: { in: rfcsAbiertos.map((r) => r.id) },
+            },
             data: {
               estado: EstadoCambio.IMPLEMENTADA,
               version_resultante_id: v.id,
-              fecha_implementacion: new Date(),
+              fecha_implementacion: ahora,
             },
           });
 
-          await tx.auditoriaLog.create({
-            data: {
+          await tx.auditoriaLog.createMany({
+            data: rfcsAbiertos.map((rfc) => ({
               usuario_id: session.userId,
               accion: 'IMPLEMENTAR_CAMBIO_ECS',
               entidad: 'SOLICITUD_CAMBIO',
-              entidad_id: rfcAbierto.id,
+              entidad_id: rfc.id,
               datos_nuevos: {
-                codigo: rfcAbierto.codigo,
+                codigo: rfc.codigo,
                 version_resultante_id: v.id,
                 version_numero: v.numero_version,
                 cierre_automatico_por_aprobacion: true,
               },
               ip_address: request.headers.get('x-forwarded-for') || '127.0.0.1',
               user_agent: request.headers.get('user-agent') || 'desconocido',
-            },
+            })),
           });
         }
       }

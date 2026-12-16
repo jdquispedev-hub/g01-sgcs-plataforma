@@ -259,6 +259,7 @@ export default function EcsDetailPage({ params }: { params: { id: string } }) {
   };
 
   const canApprove = ['SUPERADMIN', 'ADMINISTRADOR', 'APROBADOR'].includes(currentUserRole);
+  const canEditOrUpload = Boolean(ecs && (canApprove || ecs.responsable?.id === currentUserId));
   const terminologia = getTerminologia(rubro);
   const controlConfig = ecs?.control_configuracion;
   const isFrozenBlocked = Boolean(controlConfig?.bloqueado_para_cambios);
@@ -322,57 +323,59 @@ export default function EcsDetailPage({ params }: { params: { id: string } }) {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              disabled={isFrozenBlocked}
-              onClick={() => {
-                if (isFrozenBlocked) return;
-                setEditError(null);
-                setEditFechaLimite(toDateInputString(ecs.fecha_limite));
-                setModalEditOpen(true);
-              }}
-              title={
-                isFrozenBlocked
-                  ? `Congelado en Línea Base ${controlConfig?.linea_base_vigente?.codigo}. Requiere un RFC aprobado.`
-                  : 'Editar datos del entregable'
-              }
-              className={`px-3 py-1.5 rounded-xl font-semibold text-xs transition flex items-center gap-1.5 border ${
-                isFrozenBlocked
-                  ? 'bg-white/5 text-slate-500 border-white/5 cursor-not-allowed opacity-60'
-                  : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
-              }`}
-            >
-              {isFrozenBlocked ? (
-                <Lock className="w-3.5 h-3.5 text-slate-500" />
-              ) : (
-                <Edit3 className="w-3.5 h-3.5 text-amber-400" />
-              )}
-              <span>Editar Datos</span>
-            </button>
-            <button
-              disabled={isFrozenBlocked}
-              onClick={() => {
-                if (!isFrozenBlocked) setModalVersionOpen(true);
-              }}
-              title={
-                isFrozenBlocked
-                  ? `Congelado en Línea Base ${controlConfig?.linea_base_vigente?.codigo}. Requiere un RFC aprobado.`
-                  : 'Registrar nueva versión'
-              }
-              className={`px-4 py-1.5 rounded-xl font-bold text-xs shadow-md transition flex items-center gap-1.5 ${
-                isFrozenBlocked
-                  ? 'bg-white/10 text-slate-400 border border-white/10 cursor-not-allowed'
-                  : 'bg-gradient-to-r from-upt-gold to-amber-400 hover:brightness-110 text-slate-950 active:scale-95'
-              }`}
-            >
-              {isFrozenBlocked ? (
-                <Lock className="w-3.5 h-3.5 text-amber-400" />
-              ) : (
-                <Plus className="w-4 h-4 text-slate-950 stroke-[3]" />
-              )}
-              <span>{isFrozenBlocked ? 'Congelado (RFC requerido)' : 'Nueva Versión'}</span>
-            </button>
-          </div>
+          {canEditOrUpload && (
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                disabled={isFrozenBlocked}
+                onClick={() => {
+                  if (isFrozenBlocked) return;
+                  setEditError(null);
+                  setEditFechaLimite(toDateInputString(ecs.fecha_limite));
+                  setModalEditOpen(true);
+                }}
+                title={
+                  isFrozenBlocked
+                    ? `Congelado en Línea Base ${controlConfig?.linea_base_vigente?.codigo}. Requiere un RFC aprobado.`
+                    : 'Editar datos del entregable'
+                }
+                className={`px-3 py-1.5 rounded-xl font-semibold text-xs transition flex items-center gap-1.5 border ${
+                  isFrozenBlocked
+                    ? 'bg-white/5 text-slate-500 border-white/5 cursor-not-allowed opacity-60'
+                    : 'bg-white/5 hover:bg-white/10 text-slate-200 border-white/10'
+                }`}
+              >
+                {isFrozenBlocked ? (
+                  <Lock className="w-3.5 h-3.5 text-slate-500" />
+                ) : (
+                  <Edit3 className="w-3.5 h-3.5 text-amber-400" />
+                )}
+                <span>Editar Datos</span>
+              </button>
+              <button
+                disabled={isFrozenBlocked}
+                onClick={() => {
+                  if (!isFrozenBlocked) setModalVersionOpen(true);
+                }}
+                title={
+                  isFrozenBlocked
+                    ? `Congelado en Línea Base ${controlConfig?.linea_base_vigente?.codigo}. Requiere un RFC aprobado.`
+                    : 'Registrar nueva versión'
+                }
+                className={`px-4 py-1.5 rounded-xl font-bold text-xs shadow-md transition flex items-center gap-1.5 ${
+                  isFrozenBlocked
+                    ? 'bg-white/10 text-slate-400 border border-white/10 cursor-not-allowed'
+                    : 'bg-gradient-to-r from-upt-gold to-amber-400 hover:brightness-110 text-slate-950 active:scale-95'
+                }`}
+              >
+                {isFrozenBlocked ? (
+                  <Lock className="w-3.5 h-3.5 text-amber-400" />
+                ) : (
+                  <Plus className="w-4 h-4 text-slate-950 stroke-[3]" />
+                )}
+                <span>{isFrozenBlocked ? 'Congelado (RFC requerido)' : 'Nueva Versión'}</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

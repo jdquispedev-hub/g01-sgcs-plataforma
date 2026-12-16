@@ -270,20 +270,27 @@ export async function POST(request: NextRequest) {
         },
       });
 
-      // Si se especificaron ECS / Objetos afectados en la solicitud, asociarlos
+      // Si se especificaron ECS / Objetos afectados en la solicitud, validar pertenencia al tenant y asociarlos
       if (data.ecs_afectados_ids && data.ecs_afectados_ids.length > 0) {
-        const afectadosData = data.ecs_afectados_ids
-          .filter((id) => id !== data.ecs_id) // Evitar duplicar el principal
-          .map((id) => ({
-            solicitud_id: rfc.id,
-            ecs_id: id,
-          }));
-
-        if (afectadosData.length > 0) {
-          await tx.cambioEcsAfectado.createMany({
-            data: afectadosData,
-            skipDuplicates: true,
+        const candidatosIds = data.ecs_afectados_ids.filter((id) => id !== data.ecs_id);
+        if (candidatosIds.length > 0) {
+          const ecsValidos = await tx.ecs.findMany({
+            where: {
+              id: { in: candidatosIds },
+              proyecto: { organizacion_id: session.organizacionId },
+            },
+            select: { id: true },
           });
+
+          if (ecsValidos.length > 0) {
+            await tx.cambioEcsAfectado.createMany({
+              data: ecsValidos.map((item) => ({
+                solicitud_id: rfc.id,
+                ecs_id: item.id,
+              })),
+              skipDuplicates: true,
+            });
+          }
         }
       }
 

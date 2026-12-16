@@ -1,4 +1,4 @@
-import { MetodologiaProyecto, FaseMetodologia } from '@prisma/client';
+import { MetodologiaProyecto, FaseMetodologia, Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 
 export interface EtapaPlantilla {
@@ -76,8 +76,9 @@ export async function sembrarMetodologiaProyecto(params: {
   fechaFin?: Date | null;
   adminId?: string;
   cantidadSprints?: number;
+  db?: Prisma.TransactionClient | typeof prisma;
 }) {
-  const { proyectoId, metodologia, fechaInicio, cantidadSprints } = params;
+  const { proyectoId, metodologia, fechaInicio, cantidadSprints, db = prisma } = params;
 
   let plantilla = PLANTILLAS_METODOLOGIA[metodologia] ?? PLANTILLAS_METODOLOGIA.RUP ?? [];
 
@@ -104,7 +105,7 @@ export async function sembrarMetodologiaProyecto(params: {
     ? new Date(params.fechaFin)
     : new Date(fInicio.getTime() + 90 * 24 * 60 * 60 * 1000);
 
-  const duracionTotalMs = Math.max(fFin.getTime() - fInicio.getTime(), 10 * 24 * 60 * 60 * 1000);
+  const duracionTotalMs = Math.max(fFin.getTime() - fInicio.getTime(), 24 * 60 * 60 * 1000);
 
   let acumuladoMs = 0;
 
@@ -114,7 +115,7 @@ export async function sembrarMetodologiaProyecto(params: {
     const etapaFin = new Date(etapaInicio.getTime() + duracionEtapaMs);
     acumuladoMs += duracionEtapaMs;
 
-    await prisma.etapaProyecto.create({
+    await db.etapaProyecto.create({
       data: {
         proyecto_id: proyectoId,
         nombre: etapaDef.nombre,

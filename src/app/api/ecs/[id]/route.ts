@@ -107,6 +107,17 @@ export async function PUT(
       return NextResponse.json({ success: false, message: 'ECS no encontrado' }, { status: 404 });
     }
 
+    const puedeEditarEcs =
+      ['SUPERADMIN', 'ADMINISTRADOR', 'APROBADOR'].includes(session.rol) ||
+      ecsExistente.responsable_id === session.userId;
+
+    if (!puedeEditarEcs) {
+      return NextResponse.json(
+        { success: false, message: 'No tienes permiso para modificar este entregable' },
+        { status: 403 }
+      );
+    }
+
     const controlConfig = await getEcsControlConfiguracion(params.id);
     if (controlConfig.bloqueado_para_cambios) {
       return NextResponse.json(

@@ -49,6 +49,17 @@ export async function POST(
       return NextResponse.json({ success: false, message: 'ECS no encontrado' }, { status: 404 });
     }
 
+    const puedeSubirVersion =
+      ['SUPERADMIN', 'ADMINISTRADOR', 'APROBADOR'].includes(session.rol) ||
+      ecs.responsable_id === session.userId;
+
+    if (!puedeSubirVersion) {
+      return NextResponse.json(
+        { success: false, message: 'Solo el responsable asignado o un aprobador puede registrar versiones en este entregable' },
+        { status: 403 }
+      );
+    }
+
     const controlConfig = await getEcsControlConfiguracion(params.id);
     if (controlConfig.bloqueado_para_cambios) {
       return NextResponse.json(

@@ -183,10 +183,10 @@ export async function POST(request: NextRequest) {
       },
       { status: 201 }
     );
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error al registrar actividad en cronograma:', error);
     return NextResponse.json(
-      { success: false, message: error.message || 'Error interno del servidor' },
+      { success: false, message: 'Error interno del servidor' },
       { status: 500 }
     );
   }
