@@ -384,8 +384,14 @@ export default function DashboardPage() {
   }, [dataMe, errorMe, router]);
 
   const handleLogout = async () => {
-    await fetch('/api/auth/logout', { method: 'POST' });
-    window.location.href = '/login';
+    try {
+      localStorage.removeItem('sgcs_session_user');
+    } catch {}
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } finally {
+      window.location.href = '/login';
+    }
   };
 
   return (

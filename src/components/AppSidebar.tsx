@@ -98,9 +98,14 @@ export default function AppSidebar({ user, onLogout }: AppSidebarProps) {
       icon: Layers,
     },
     {
-      href: '/cronograma',
-      label: isScrum ? 'Roadmap & Sprints' : 'Cronograma',
-      icon: Building2,
+      href: '/aprobaciones',
+      label: 'Aprobaciones',
+      icon: FileCheck2,
+    },
+    {
+      href: '/lineas-base',
+      label: isScrum ? 'Releases & Hitos' : 'Líneas Base',
+      icon: Lock,
     },
     {
       href: '/cambios',
@@ -108,19 +113,14 @@ export default function AppSidebar({ user, onLogout }: AppSidebarProps) {
       icon: GitPullRequest,
     },
     {
-      href: '/lineas-base',
-      label: isScrum ? 'Releases & Hitos' : 'Líneas Base',
-      icon: Lock,
+      href: '/cronograma',
+      label: isScrum ? 'Roadmap & Sprints' : 'Cronograma',
+      icon: Building2,
     },
   ];
 
   // Sección 2: Calidad y Control
   const navControl = [
-    {
-      href: '/aprobaciones',
-      label: 'Aprobaciones',
-      icon: FileCheck2,
-    },
     {
       href: '/trazabilidad',
       label: 'Trazabilidad',
@@ -543,13 +543,20 @@ export default function AppSidebar({ user, onLogout }: AppSidebarProps) {
         }`}
       >
         <button
+          type="button"
           onClick={async () => {
-            if (onLogout) {
-              await onLogout();
-            } else {
-              await fetch('/api/auth/logout', { method: 'POST' });
+            try {
+              localStorage.removeItem('sgcs_session_user');
+            } catch {}
+            try {
+              if (onLogout) {
+                await onLogout();
+              } else {
+                await fetch('/api/auth/logout', { method: 'POST' });
+              }
+            } finally {
+              window.location.href = '/login';
             }
-            window.location.href = '/login';
           }}
           className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium transition ${
             isLight
