@@ -165,6 +165,14 @@ export async function POST(request: NextRequest) {
 
     const fInicio = fecha_inicio ? new Date(fecha_inicio) : new Date();
     const fFin = fecha_estimada_fin ? new Date(fecha_estimada_fin) : null;
+    const hoyStr = toDateInputString(new Date());
+
+    if (toDateInputString(fInicio) < hoyStr) {
+      return NextResponse.json(
+        { success: false, message: 'La fecha de inicio del proyecto debe ser desde hoy en adelante.' },
+        { status: 400 }
+      );
+    }
 
     if (fFin && toDateInputString(fFin) < toDateInputString(fInicio)) {
       return NextResponse.json(
@@ -173,42 +181,47 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const nuevoProyecto = await prisma.proyectoCaso.create({
-      data: {
-        organizacion_id: session.organizacionId,
-        codigo: codigoUpper,
-        nombre: nombre.trim(),
-        cliente_nombre: cliente_nombre.trim(),
-        metodologia: (metodologia as MetodologiaProyecto) || 'RUP',
-        fecha_inicio: fInicio,
-        fecha_estimada_fin: fFin,
-        estado: 'EN_EJECUCION',
-      },
-    });
-
-    // Sembrar automáticamente las etapas y los ECS estándar de la metodología
-    await sembrarMetodologiaProyecto({
-      proyectoId: nuevoProyecto.id,
-      metodologia: nuevoProyecto.metodologia,
-      fechaInicio: fInicio,
-      fechaFin: fFin,
-      adminId: session.userId,
-      cantidadSprints: cantidad_sprints,
-    });
-
-    // Auditoría inmutable (RNF-10)
-    await prisma.auditoriaLog.create({
-      data: {
-        usuario_id: session.userId,
-        accion: 'CREAR_PROYECTO',
-        entidad: 'PROYECTO',
-        entidad_id: nuevoProyecto.id,
-        datos_nuevos: {
-          codigo: nuevoProyecto.codigo,
-          nombre: nuevoProyecto.nombre,
-          cliente: nuevoProyecto.cliente_nombre,
+    const nuevoProyecto = await prisma.$transaction(async (tx) => {
+      const proyecto = await tx.proyectoCaso.create({
+        data: {
+          organizacion_id: session.organizacionId,
+          codigo: codigoUpper,
+          nombre: nombre.trim(),
+          cliente_nombre: cliente_nombre.trim(),
+          metodologia: (metodologia as MetodologiaProyecto) || 'RUP',
+          fecha_inicio: fInicio,
+          fecha_estimada_fin: fFin,
+          estado: 'EN_EJECUCION',
         },
-      },
+      });
+
+      // Sembrar automáticamente las etapas y los ECS estándar de la metodología
+      await sembrarMetodologiaProyecto({
+        proyectoId: proyecto.id,
+        metodologia: proyecto.metodologia,
+        fechaInicio: fInicio,
+        fechaFin: fFin,
+        adminId: session.userId,
+        cantidadSprints: cantidad_sprints,
+        db: tx,
+      });
+
+      // Auditoría inmutable (RNF-10)
+      await tx.auditoriaLog.create({
+        data: {
+          usuario_id: session.userId,
+          accion: 'CREAR_PROYECTO',
+          entidad: 'PROYECTO',
+          entidad_id: proyecto.id,
+          datos_nuevos: {
+            codigo: proyecto.codigo,
+            nombre: proyecto.nombre,
+            cliente: proyecto.cliente_nombre,
+          },
+        },
+      });
+
+      return proyecto;
     });
 
     return NextResponse.json(
@@ -219,10 +232,10 @@ export async function POST(request: NextRequest) {
       },
       { status: 201 }
     );
-  } catch (error: any) {
+  } catch (error) {
     console.error('Error al crear proyecto:', error);
     return NextResponse.json(
-      { success: false, message: error.message || 'Error interno al registrar proyecto' },
+      { success: false, message: 'Error interno al registrar proyecto' },
       { status: 500 }
     );
   }

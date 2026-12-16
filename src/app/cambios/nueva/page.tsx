@@ -25,6 +25,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
+import { useActiveProject } from '@/components/ProjectContext';
 
 interface VersionItem {
   id: string;
@@ -91,6 +92,8 @@ export default function NuevaRfcPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const { selectedProyectoId } = useActiveProject();
+
   // Cargar proyectos y usuario
   useEffect(() => {
     async function fetchAux() {
@@ -108,7 +111,9 @@ export default function NuevaRfcPage() {
 
         if (data.success && data.data.proyectos.length > 0) {
           setProyectos(data.data.proyectos);
-          setProyectoId(data.data.proyectos[0].id);
+          const matchActivo =
+            selectedProyectoId && data.data.proyectos.find((p: any) => p.id === selectedProyectoId);
+          setProyectoId(matchActivo ? matchActivo.id : data.data.proyectos[0].id);
         }
       } catch (err) {
         console.error('Error al cargar datos auxiliares:', err);
@@ -118,6 +123,12 @@ export default function NuevaRfcPage() {
     }
     fetchAux();
   }, []);
+
+  useEffect(() => {
+    if (selectedProyectoId && proyectos.some((p) => p.id === selectedProyectoId)) {
+      setProyectoId(selectedProyectoId);
+    }
+  }, [selectedProyectoId, proyectos]);
 
   // Cargar ECS y Actividades cuando cambia el proyecto
   useEffect(() => {
@@ -137,9 +148,16 @@ export default function NuevaRfcPage() {
         if (dataEcs.success) {
           setEcsList(dataEcs.data);
           if (dataEcs.data.length > 0) {
-            setEcsId(dataEcs.data[0].id);
-            if (dataEcs.data[0].versiones && dataEcs.data[0].versiones.length > 0) {
-              setVersionBaseId(dataEcs.data[0].versiones[dataEcs.data[0].versiones.length - 1].id);
+            const requestedEcsId =
+              typeof window !== 'undefined'
+                ? new URLSearchParams(window.location.search).get('ecsId')
+                : null;
+            const matchedEcs =
+              (requestedEcsId && dataEcs.data.find((item: EcsItem) => item.id === requestedEcsId)) ||
+              dataEcs.data[0];
+            setEcsId(matchedEcs.id);
+            if (matchedEcs.versiones && matchedEcs.versiones.length > 0) {
+              setVersionBaseId(matchedEcs.versiones[matchedEcs.versiones.length - 1].id);
             } else {
               setVersionBaseId('');
             }
@@ -340,7 +358,10 @@ export default function NuevaRfcPage() {
                     onChange={(e) => setProyectoId(e.target.value)}
                     className="w-full px-3.5 py-2.5 bg-[#14161E] border border-white/10 rounded-xl text-xs sm:text-sm font-semibold text-white focus:outline-none focus:border-amber-400/50 transition cursor-pointer"
                   >
-                    {proyectos.map((p) => (
+                    {(selectedProyectoId
+                      ? proyectos.filter((p) => p.id === selectedProyectoId)
+                      : proyectos
+                    ).map((p) => (
                       <option key={p.id} value={p.id} className="bg-[#1A1D25] text-white">
                         {p.codigo} — {p.nombre} {p.metodologia ? `(${p.metodologia})` : ''}
                       </option>

@@ -1,7 +1,8 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { toDateInputString } from '@/lib/date-range';
+import { toDateInputString, validateWithinProjectRange } from '@/lib/date-range';
+import { useActiveProject } from '@/components/ProjectContext';
 import {
   CalendarDays,
   Clock,
@@ -23,6 +24,8 @@ export interface ProyectoOption {
   codigo: string;
   nombre: string;
   cliente_nombre?: string;
+  fecha_inicio?: string | null;
+  fecha_estimada_fin?: string | null;
 }
 
 export interface UsuarioOption {
@@ -54,6 +57,9 @@ export default function AgendarReunionModal({
   usuarios: initialUsuarios = [],
   currentUserId,
 }: AgendarReunionModalProps) {
+  const { selectedProyectoId } = useActiveProject();
+  const effectiveActiveProyectoId = initialProyectoId || selectedProyectoId;
+
   const [proyectos, setProyectos] = useState<ProyectoOption[]>(initialProyectos);
   const [usuarios, setUsuarios] = useState<UsuarioOption[]>(initialUsuarios);
   const [loadingAux, setLoadingAux] = useState(false);
@@ -93,7 +99,7 @@ export default function AgendarReunionModal({
             if (data.data.proyectos) {
               setProyectos(data.data.proyectos);
               if (!proyectoId && data.data.proyectos.length > 0) {
-                setProyectoId(initialProyectoId || data.data.proyectos[0].id);
+                setProyectoId(effectiveActiveProyectoId || data.data.proyectos[0].id);
               }
             }
             if (data.data.usuarios) {
@@ -108,24 +114,30 @@ export default function AgendarReunionModal({
         .finally(() => setLoadingAux(false));
     } else {
       if (!proyectoId && initialProyectos.length > 0) {
-        setProyectoId(initialProyectoId || initialProyectos[0].id);
+        setProyectoId(effectiveActiveProyectoId || initialProyectos[0].id);
       }
       if (!convocanteId && initialUsuarios.length > 0) {
         setConvocanteId(currentUserId || initialUsuarios[0].id);
       }
     }
-  }, [isOpen, initialProyectos, initialUsuarios, initialProyectoId, currentUserId]);
+  }, [isOpen, initialProyectos, initialUsuarios, effectiveActiveProyectoId, currentUserId]);
 
-  // Si cambia el proyecto o inicialProyectoId
+  // Si cambia el proyecto o inicialProyectoId o proyecto activo en el menú superior
   useEffect(() => {
-    if (initialProyectoId) {
-      setProyectoId(initialProyectoId);
+    if (effectiveActiveProyectoId) {
+      setProyectoId(effectiveActiveProyectoId);
     }
-  }, [initialProyectoId]);
+  }, [effectiveActiveProyectoId]);
 
   if (!isOpen) return null;
 
-  const activeProyecto = proyectos.find((p) => p.id === proyectoId) || proyectos[0];
+  const proyectosDisponibles = effectiveActiveProyectoId
+    ? proyectos.filter((p) => p.id === effectiveActiveProyectoId)
+    : proyectos;
+  const proyectosSelect = proyectosDisponibles.length > 0 ? proyectosDisponibles : proyectos;
+  const activeProyecto = proyectos.find((p) => p.id === proyectoId) || proyectosSelect[0];
+  const minFechaReunion = toDateInputString(activeProyecto?.fecha_inicio);
+  const maxFechaReunion = toDateInputString(activeProyecto?.fecha_estimada_fin);
 
   // Alternar participante al hacer clic en un chip
   const handleToggleParticipante = (nombre: string) => {
@@ -218,6 +230,17 @@ export default function AgendarReunionModal({
 
     if (!proyectoId) {
       setFormError('Debe seleccionar un proyecto.');
+      setSaving(false);
+      return;
+    }
+    const rangoError = validateWithinProjectRange({
+      end: fecha,
+      projectStart: activeProyecto?.fecha_inicio,
+      projectEnd: activeProyecto?.fecha_estimada_fin,
+      entityLabel: 'la reunión',
+    });
+    if (rangoError) {
+      setFormError(rangoError);
       setSaving(false);
       return;
     }
@@ -366,7 +389,7 @@ export default function AgendarReunionModal({
                 className="w-full px-3 py-2 bg-[#14161E] border border-white/10 rounded-xl text-xs font-semibold text-white focus:outline-none focus:border-amber-400/50 transition"
                 required
               >
-                {proyectos.map((p) => (
+                {proyectosSelect.map((p) => (
                   <option key={p.id} value={p.id} className="bg-[#1A1D25] text-white">
                     {p.codigo} - {p.nombre} {p.cliente_nombre ? `(${p.cliente_nombre})` : ''}
                   </option>
@@ -417,11 +440,18 @@ export default function AgendarReunionModal({
               </label>
               <input
                 type="date"
+                min={minFechaReunion || undefined}
+                max={maxFechaReunion || undefined}
                 value={fecha}
                 onChange={(e) => setFecha(e.target.value)}
                 className="w-full px-3 py-2 bg-[#14161E] border border-white/10 rounded-xl text-xs font-semibold text-white focus:outline-none focus:border-amber-400/50 transition"
                 required
               />
+              {(minFechaReunion || maxFechaReunion) && (
+                <p className="text-[10px] text-slate-400 mt-1">
+                  Rango permitido: {minFechaReunion || '...'} al {maxFechaReunion || '...'}
+                </p>
+              )}
             </div>
 
             <div>

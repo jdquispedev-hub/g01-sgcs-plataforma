@@ -8,6 +8,7 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { useSgcsTheme } from '@/components/ThemeProvider';
+import { toDateInputString } from '@/lib/date-range';
 
 interface ModalCrearProyectoProps {
   isOpen: boolean;
@@ -28,14 +29,15 @@ export default function ModalCrearProyecto({
   const isVeterinaria = rubro === 'VETERINARIA';
   const entidadLabel = isConstruccion ? 'Obra / Proyecto' : isVeterinaria ? 'Caso / Campaña' : 'Proyecto';
 
+  const hoyStr = toDateInputString(new Date());
   const [codigo, setCodigo] = useState('');
   const [nombre, setNombre] = useState('');
   const [clienteNombre, setClienteNombre] = useState('');
   const [metodologia, setMetodologia] = useState<'RUP' | 'SCRUM'>('RUP');
   const [cantidadSprints, setCantidadSprints] = useState<number>(3);
-  const [fechaInicio, setFechaInicio] = useState(new Date().toISOString().split('T')[0]);
+  const [fechaInicio, setFechaInicio] = useState(hoyStr);
   const [fechaFin, setFechaFin] = useState(
-    new Date(Date.now() + 90 * 24 * 60 * 60 * 1000).toISOString().split('T')[0]
+    toDateInputString(new Date(Date.now() + 90 * 24 * 60 * 60 * 1000))
   );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -54,7 +56,11 @@ export default function ModalCrearProyecto({
       setError('Por favor complete el nombre y el cliente.');
       return;
     }
-    if (fechaInicio && fechaFin && new Date(fechaFin) < new Date(fechaInicio)) {
+    if (fechaInicio && fechaInicio < hoyStr) {
+      setError('La fecha de inicio del proyecto no puede ser anterior a hoy.');
+      return;
+    }
+    if (fechaInicio && fechaFin && fechaFin < fechaInicio) {
       setError('La fecha estimada de fin no puede ser anterior a la fecha de inicio.');
       return;
     }
@@ -174,6 +180,7 @@ export default function ModalCrearProyecto({
               <input
                 type="date"
                 required
+                min={hoyStr}
                 value={fechaInicio}
                 onChange={(e) => {
                   const nuevaInicio = e.target.value;
@@ -191,7 +198,7 @@ export default function ModalCrearProyecto({
               <input
                 type="date"
                 required
-                min={fechaInicio || undefined}
+                min={fechaInicio || hoyStr}
                 value={fechaFin}
                 onChange={(e) => setFechaFin(e.target.value)}
                 style={{ colorScheme: isLight ? 'light' : 'dark' }}

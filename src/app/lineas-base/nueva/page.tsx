@@ -19,6 +19,7 @@ import {
   Info,
 } from 'lucide-react';
 import AppShell from '@/components/AppShell';
+import { useActiveProject } from '@/components/ProjectContext';
 
 interface VersionAprobada {
   id: string;
@@ -73,6 +74,8 @@ export default function NuevaLineaBasePage() {
   const [confirmModalOpen, setConfirmModalOpen] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const { selectedProyectoId } = useActiveProject();
+
   // Cargar lista de proyectos
   useEffect(() => {
     async function fetchAux() {
@@ -90,7 +93,9 @@ export default function NuevaLineaBasePage() {
 
         if (data.success && data.data.proyectos.length > 0) {
           setProyectos(data.data.proyectos);
-          setProyectoId(data.data.proyectos[0].id);
+          const matchActivo =
+            selectedProyectoId && data.data.proyectos.find((p: any) => p.id === selectedProyectoId);
+          setProyectoId(matchActivo ? matchActivo.id : data.data.proyectos[0].id);
         }
       } catch (err) {
         console.error('Error al cargar proyectos:', err);
@@ -100,6 +105,12 @@ export default function NuevaLineaBasePage() {
     }
     fetchAux();
   }, []);
+
+  useEffect(() => {
+    if (selectedProyectoId && proyectos.some((p) => p.id === selectedProyectoId)) {
+      setProyectoId(selectedProyectoId);
+    }
+  }, [selectedProyectoId, proyectos]);
 
   // Cargar ECS con versiones aprobadas cuando cambia el proyecto
   useEffect(() => {
@@ -313,7 +324,10 @@ export default function NuevaLineaBasePage() {
                     onChange={(e) => setProyectoId(e.target.value)}
                     className="w-full px-4 py-2.5 bg-[#14161E] border border-white/10 rounded-xl text-xs sm:text-sm font-semibold text-white focus:outline-none focus:border-amber-400/50 transition cursor-pointer"
                   >
-                    {proyectos.map((p) => (
+                    {(selectedProyectoId
+                      ? proyectos.filter((p) => p.id === selectedProyectoId)
+                      : proyectos
+                    ).map((p) => (
                       <option key={p.id} value={p.id} className="bg-[#1A1D25] text-white">
                         {p.codigo} — {p.nombre}
                       </option>

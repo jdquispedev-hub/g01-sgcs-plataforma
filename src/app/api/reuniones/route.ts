@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { getSession } from '@/lib/auth';
+import { validateWithinProjectRange } from '@/lib/date-range';
 
 export const dynamic = 'force-dynamic';
 
@@ -132,13 +133,25 @@ export async function POST(request: NextRequest) {
       }, { status: 404 });
     }
 
+    const fechaReunion = fecha ? new Date(fecha) : new Date();
+    const rangoError = validateWithinProjectRange({
+      end: fechaReunion,
+      projectStart: proyecto.fecha_inicio,
+      projectEnd: proyecto.fecha_estimada_fin,
+      entityLabel: 'la reunión',
+    });
+
+    if (rangoError) {
+      return NextResponse.json({ success: false, message: rangoError }, { status: 400 });
+    }
+
     const reunion = await prisma.reunionProyecto.create({
       data: {
         proyecto_id,
         convocante_id: convocante_id || session.userId,
         titulo: titulo.trim(),
         tipo,
-        fecha: fecha ? new Date(fecha) : new Date(),
+        fecha: fechaReunion,
         hora: hora?.trim() || '10:00',
         participantes: participantes.trim(),
         temas_tratados: temas_tratados.trim(),

@@ -140,14 +140,18 @@ export default function EcsPage() {
   useEffect(() => {
     if (dataAux?.success) {
       setAuxData(dataAux.data);
-      if (dataAux.data.proyectos?.length > 0 && !proyectoId) {
-        setProyectoId(dataAux.data.proyectos[0].id);
+      if (dataAux.data.proyectos?.length > 0) {
+        if (selectedProyectoId && dataAux.data.proyectos.some((p: any) => p.id === selectedProyectoId)) {
+          setProyectoId(selectedProyectoId);
+        } else if (!proyectoId) {
+          setProyectoId(dataAux.data.proyectos[0].id);
+        }
       }
       if (dataAux.data.usuarios?.length > 0 && !responsableId) {
         setResponsableId(dataAux.data.usuarios[0].id);
       }
     }
-  }, [dataAux, proyectoId, responsableId]);
+  }, [dataAux, proyectoId, responsableId, selectedProyectoId]);
 
   useEffect(() => {
     if (dataMe?.success && dataMe.data?.user) {
@@ -1034,7 +1038,10 @@ export default function EcsPage() {
                     }}
                     className="w-full px-3 py-2 bg-[#14161E] border border-white/10 rounded-xl text-xs font-bold text-white focus:border-upt-gold transition cursor-pointer"
                   >
-                    {auxData.proyectos.map((p) => (
+                    {(selectedProyectoId
+                      ? auxData.proyectos.filter((p) => p.id === selectedProyectoId)
+                      : auxData.proyectos
+                    ).map((p) => (
                       <option key={p.id} value={p.id} className="bg-[#1A1D25] text-white">
                         {p.codigo} - {p.nombre}
                       </option>
