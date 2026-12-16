@@ -78,7 +78,7 @@ export default function CronogramaTimelineView({
     let min = Infinity;
     let max = -Infinity;
 
-    etapas.forEach((e) => {
+    allEtapas.forEach((e) => {
       (e.actividades || []).forEach((a) => {
         const s = new Date(a.fecha_inicio).getTime();
         const f = new Date(a.fecha_fin).getTime();
@@ -92,7 +92,7 @@ export default function CronogramaTimelineView({
     }
 
     return { minTime: min, totalSpan: max - min };
-  }, [etapas]);
+  }, [allEtapas]);
 
   return (
     <div className="space-y-3">
@@ -196,7 +196,7 @@ export default function CronogramaTimelineView({
         </div>
       )}
 
-      {etapas.length === 0 ? (
+      {allEtapas.length === 0 ? (
         <div
           className={`rounded-xl border p-8 text-center text-xs ${
             isLight ? 'bg-white border-slate-200 text-slate-500' : 'bg-[#181B22] border-white/10 text-slate-400'
@@ -325,7 +325,7 @@ export default function CronogramaTimelineView({
         proyectoFechaFin={proyectoFechaFin}
         etapas={etapas}
         elementosConfig={elementosConfig}
-        defaultEtapaId={activeEtapaIndex >= 0 ? etapas[activeEtapaIndex].id : undefined}
+        defaultEtapaId={activeEtapaIndex >= 0 ? etapas[activeEtapaIndex]?.id : undefined}
         onCreated={onRefresh}
       />
     </div>
