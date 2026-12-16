@@ -106,6 +106,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: false, message: 'No autenticado' }, { status: 401 });
     }
 
+    if (!['SUPERADMIN', 'ADMINISTRADOR', 'APROBADOR'].includes(session.rol)) {
+      return NextResponse.json(
+        { success: false, message: 'Solo el Administrador o Aprobador puede agendar reuniones y actas' },
+        { status: 403 }
+      );
+    }
+
     const body = await request.json();
     const result = crearReunionSchema.safeParse(body);
 

@@ -15,6 +15,13 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ success: false, message: 'No autenticado' }, { status: 401 });
     }
 
+    if (!['SUPERADMIN', 'ADMINISTRADOR', 'APROBADOR'].includes(session.rol)) {
+      return NextResponse.json(
+        { success: false, message: 'Acceso denegado: requiere rol Aprobador o Administrador' },
+        { status: 403 }
+      );
+    }
+
     const { searchParams } = new URL(request.url);
     const tipo = searchParams.get('tipo') || 'CONSOLIDADO';
     const proyectoId = searchParams.get('proyectoId');

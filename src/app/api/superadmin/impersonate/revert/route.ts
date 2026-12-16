@@ -12,6 +12,29 @@ export async function POST() {
       );
     }
 
+    if (!session.isSupervising) {
+      return NextResponse.json(
+        { success: false, message: 'No existe una sesión de supervisión activa para revertir' },
+        { status: 403 }
+      );
+    }
+
+    const superadminUser = await prisma.usuario.findFirst({
+      where: {
+        id: session.userId,
+        rol: 'SUPERADMIN',
+        activo: true,
+      },
+      select: { id: true },
+    });
+
+    if (!superadminUser) {
+      return NextResponse.json(
+        { success: false, message: 'Acceso denegado: el usuario no tiene privilegios de SuperAdmin' },
+        { status: 403 }
+      );
+    }
+
     const masterOrgId = session.originalOrgId || '00000000-0000-0000-0000-000000000001';
     const masterOrg = await prisma.organizacion.findUnique({
       where: { id: masterOrgId },
