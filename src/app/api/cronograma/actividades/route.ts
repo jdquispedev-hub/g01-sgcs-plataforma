@@ -56,6 +56,7 @@ export async function GET(request: NextRequest) {
             codigo: true,
             nombre: true,
             tipo: true,
+            ubicacion: true,
           },
         },
         responsable: {

@@ -14,6 +14,8 @@ import {
   ArrowRight,
   ShieldAlert,
   Sparkles,
+  ExternalLink,
+  FolderGit2,
 } from 'lucide-react';
 import Link from 'next/link';
 
@@ -36,6 +38,7 @@ interface Actividad {
     codigo: string;
     nombre: string;
     tipo: string;
+    ubicacion?: string | null;
   } | null;
   proyecto?: {
     id: string;
@@ -267,8 +270,8 @@ export default function BandejaAsignacionesUsuario({
                   <div className="space-y-2 flex-1 min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
                       {act.proyecto?.codigo && (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/5 border border-white/10 text-slate-300">
-                          {act.proyecto.codigo}
+                        <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-md bg-white/5 border border-white/10 text-slate-200">
+                          {act.proyecto.codigo}{act.proyecto.nombre ? ` — ${act.proyecto.nombre}` : ''}
                         </span>
                       )}
                       {act.etapa?.nombre && (
@@ -297,12 +300,45 @@ export default function BandejaAsignacionesUsuario({
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-4 text-xs text-slate-400 font-mono">
-                      <span className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
+                      <span className="flex items-center gap-1.5 font-mono">
                         <Calendar className="w-3.5 h-3.5 text-amber-400" />
                         Plazo: {new Date(act.fecha_inicio).toLocaleDateString('es-ES')} al{' '}
                         {new Date(act.fecha_fin).toLocaleDateString('es-ES')}
                       </span>
+
+                      {act.ecs?.ubicacion && (
+                        /^https?:\/\//i.test(act.ecs.ubicacion) ? (
+                          <a
+                            href={act.ecs.ubicacion}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 border border-sky-500/25 text-sky-300 font-semibold transition max-w-xs truncate"
+                            title={act.ecs.ubicacion}
+                          >
+                            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">{act.ecs.ubicacion}</span>
+                          </a>
+                        ) : (
+                          <span
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-slate-300 font-mono text-[11px] max-w-xs truncate"
+                            title={act.ecs.ubicacion}
+                          >
+                            <FolderGit2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                            <span className="truncate">{act.ecs.ubicacion}</span>
+                          </span>
+                        )
+                      )}
+
+                      {act.ecs?.id && (
+                        <Link
+                          href={`/ecs/${act.ecs.id}`}
+                          className="inline-flex items-center gap-1 text-amber-300 hover:text-amber-200 font-semibold hover:underline"
+                        >
+                          <span>Ver Entregable</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                      )}
                     </div>
 
                     {isRechazada && act.motivo_rechazo && (
